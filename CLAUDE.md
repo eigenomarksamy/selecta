@@ -1033,6 +1033,16 @@ What is load-bearing:
   blob:` for playback. Everything is self-hosted for this reason: do not add a
   CDN or any other origin. A test that byte-compares reports needs a second tab
   with the CSP bypassed: `fetch(blob:)` is connect-src.
+  **The live site logs one CSP violation on every load, and it is not selecta's.**
+  Cloudflare's JavaScript detections (Bot Fight Mode or Bot Management, set for
+  the whole eigenomar.com zone) put an inline script before `</body>` of every
+  HTML response, which loads `/cdn-cgi/challenge-platform/…`. `script-src
+  'self'` blocks it, as it should, so the console shows "Executing inline script
+  violates … script-src" with a hash that changes on every request. Nothing on
+  the page depends on it, and `wrangler dev` has no Cloudflare in front, so it
+  never shows there. Leave the CSP alone: the hash cannot be allowed, and
+  `'unsafe-inline'` would undo what the CSP is for. A check of the live site
+  counts this one violation as known (2026-11-29, SET1's live check).
 - **The Spotify login** (`src/browser/spotify.ts`). The tab itself goes to
   Spotify's login and comes back to the site root with a code (PKCE, the
   visitor's own client ID, scopes from `core.spotify.SCOPES` via boot), traded
