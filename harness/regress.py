@@ -26,6 +26,7 @@ it was taken on: the clone's file count and size, and the fixtures' hashes. A
 run on different inputs says so before it compares anything.
 
     python harness/regress.py                      the quick tier
+    python harness/regress.py slow                 the slow tier
     python harness/regress.py quick --update       record this run as the baseline
     python harness/regress.py --only analyze       only the checks whose name holds "analyze"
     python harness/regress.py self-playlist        build the self-playlist fixture once
@@ -288,7 +289,49 @@ def _analyze_counts(inputs: Inputs, run: Run) -> dict:
 
 
 def _rekordbox_counts(inputs: Inputs, run: Run) -> dict:
-    return {"tracks": len(read_rows(run.out / "rekordbox" / "tracks.csv"))}
+    return {"tracks": len(read_rows(run.out / "rekordbox" / "tracks.csv")),
+            **_stdout_counts(run, _SOURCE_COUNTS)}
+
+
+#: What `rekordbox` prints about its sources and results, as counts.
+_SOURCE_COUNTS = {
+    "loaded": r"loaded (\d+) track",
+    "usb_with_analysis": r"(\d+) USB track\(s\) with exported analysis",
+    "usb_id3_only": r"(\d+) via ID3 only",
+}
+_DUPLICATE_COUNTS = {
+    **_SOURCE_COUNTS,
+    "groups": r"found (\d+) duplicate group",
+    "confirmed_pairs": r"(\d+) pair\(s\) confirmed",
+    "candidate_pairs": r"confirmed out of (\d+)",
+}
+
+
+def _stdout_counts(run: Run, patterns: dict) -> dict:
+    """The counts a command prints, for the ones its reports do not hold. Absent ones are left out."""
+    counts = {}
+    for key, pattern in patterns.items():
+        found = re.findall(pattern, run.stdout)
+        if found:
+            counts[key] = int(found[-1])
+    return counts
+
+
+def _duplicates_counts(inputs: Inputs, run: Run) -> dict:
+    return _stdout_counts(run, _DUPLICATE_COUNTS)
+
+
+def _usb_export_pdb(inputs: Inputs) -> str:
+    """The clone's own export, named so `rekordbox` reads it rather than the local library.
+
+    With `--usb-path` alone, the local `master.db` comes first (CLAUDE.md,
+    `rekordbox`), and that is the live library, which a baseline cannot use.
+    """
+    return str(inputs.clone / "PIONEER" / "rekordbox" / "export.pdb")
+
+
+_DUPLICATE_REPORTS = {"duplicates.csv": "rekordbox/duplicates.csv",
+                      "duplicates.json": "rekordbox/duplicates.json"}
 
 
 def _playlist_counts(slug: str) -> Callable[[Inputs, Run], dict]:
@@ -393,6 +436,26 @@ CHECKS = [
         _rekordbox_counts, needs=(MASTER_DB,),
     ),
     Check(
+        "rekordbox --duplicates-by-name", "quick",
+        lambda i: ["rekordbox", "--db-path", _fixture_arg(i, MASTER_DB), "--duplicates-by-name"],
+        lambda i: _DUPLICATE_REPORTS,
+        _duplicates_counts, needs=(MASTER_DB,),
+    ),
+    Check(
+        "rekordbox --export-csv on the USB", "quick",
+        lambda i: ["rekordbox", "--usb-path", str(i.clone), "--db-path", _usb_export_pdb(i),
+                   "--export-csv"],
+        lambda i: {"tracks.csv": "rekordbox/tracks.csv"},
+        _rekordbox_counts,
+    ),
+    Check(
+        "rekordbox --duplicates-by-name on the USB", "quick",
+        lambda i: ["rekordbox", "--usb-path", str(i.clone), "--db-path", _usb_export_pdb(i),
+                   "--duplicates-by-name"],
+        lambda i: _DUPLICATE_REPORTS,
+        _duplicates_counts,
+    ),
+    Check(
         "playlist-diff self-playlist", "quick",
         lambda i: ["playlist-diff", _fixture_arg(i, SELF_PLAYLIST), str(i.clone)],
         lambda i: _playlist_reports("self-playlist"),
@@ -412,9 +475,18 @@ CHECKS = [
         lambda i: {"report": f"quality/quality_{i.folder}.csv"},
         _quality_counts, needs=(MASTER_DB,),
     ),
+    # The slow tier. H5b adds `duplicates` and the 100-track `quality` run.
+    Check(
+        "rekordbox fingerprint duplicates", "slow",
+        # Fingerprints the candidates with fpcalc, borrowed for the run when
+        # none is installed, which is a download each time.
+        lambda i: ["rekordbox", "--db-path", _fixture_arg(i, MASTER_DB)],
+        lambda i: _DUPLICATE_REPORTS,
+        _duplicates_counts, needs=(MASTER_DB,),
+    ),
 ]
 
-TIERS = ("quick",)
+TIERS = ("quick", "slow")
 
 
 # --- running and comparing ---------------------------------------------------

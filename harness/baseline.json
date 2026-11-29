@@ -79,7 +79,8 @@
       "tier": "quick",
       "exit": 0,
       "counts": {
-        "tracks": 3803
+        "tracks": 3803,
+        "loaded": 3803
       },
       "reports": {
         "win32": {
@@ -134,6 +135,71 @@
         "win32": {
           "missing": "5b0016cd93487f5f1c7e8fc3c20ab8fc23b14f6a78a6f1db961ea958acfd8674",
           "matched": "0eca954451d1a9247fcd15955dc3422ed97cb2276a9f65d1576386258f0c1382"
+        }
+      },
+      "taken": "2026-11-29"
+    },
+    "rekordbox --duplicates-by-name": {
+      "tier": "quick",
+      "exit": 0,
+      "counts": {
+        "loaded": 3803,
+        "groups": 4
+      },
+      "reports": {
+        "win32": {
+          "duplicates.csv": "f2b9e67f22d22ecde4b9653cffd81239cec5d0f65473712770f3b7f02b6d374a",
+          "duplicates.json": "e2616afbb9800e882f18b1bcfcad454a9eec27c710ecea74555bc49682230b20"
+        }
+      },
+      "taken": "2026-11-29"
+    },
+    "rekordbox --export-csv on the USB": {
+      "tier": "quick",
+      "exit": 0,
+      "counts": {
+        "tracks": 3664,
+        "loaded": 3664,
+        "usb_with_analysis": 3586,
+        "usb_id3_only": 78
+      },
+      "reports": {
+        "win32": {
+          "tracks.csv": "8a48603507cab3bbdbe5131e8ee5716ed2933585ae5f259f767bc4db589ad20b"
+        }
+      },
+      "taken": "2026-11-29"
+    },
+    "rekordbox --duplicates-by-name on the USB": {
+      "tier": "quick",
+      "exit": 0,
+      "counts": {
+        "loaded": 3664,
+        "usb_with_analysis": 3586,
+        "usb_id3_only": 78,
+        "groups": 137
+      },
+      "reports": {
+        "win32": {
+          "duplicates.csv": "d02b67267ca502ec350ced4448e156f993e123008b319513249fa42a889dea61",
+          "duplicates.json": "33b9cd1cefc7022bb0578c2f0b4e8a5a8c03ccda9f8e3344f5c31ac2d07eec05"
+        }
+      },
+      "taken": "2026-11-29"
+    },
+    "rekordbox fingerprint duplicates": {
+      "tier": "slow",
+      "exit": 0,
+      "counts": {
+        "loaded": 3803,
+        "groups": 16,
+        "confirmed_pairs": 16,
+        "candidate_pairs": 368
+      },
+      "reports": {
+        "win32": {
+          "duplicates.csv": "df9e7dc3e32b1ff29b7618df6ec414d870bb4e68f818aa4cde26ea15ecee13c3",
+          "duplicates.json": "7bc4ec32267e1fed7f3d91ded142404bc0aa47c6a437a6bda3bfb5fcb03a0a97"
         }
       },
       "taken": "2026-11-29"

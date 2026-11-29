@@ -515,7 +515,9 @@ in a test is a bug.
 #### H5b · The slow and full tiers · m
 
 - **Change:** the slow and full tiers above, as checks in `harness/regress.py`,
-  with their counts read from the reports and recorded in `baseline.json`.
+  with their counts read from the reports and recorded in `baseline.json`. The
+  slow tier exists already, holding `rekordbox`'s fingerprint duplicate report
+  on the frozen `master.db`, added for [SET3](#set3) on 2026-11-29.
 - **Done when:** both tiers pass on the current tree, their counts are the
   baselines in the table above, and the slow tier fails after
   `core/duplicates.py`'s fingerprint threshold is changed on purpose.
@@ -1087,6 +1089,12 @@ Rekordbox XML, `master.db`, `export.pdb` or a folder, a sequenced set that
 survives in a file, and a playlist Rekordbox imports. The rest follow in any
 order their needs allow.
 
+**Hidden until the first version** (decided 2026-11-29). Every push to `main`
+deploys, so each ticket ships as it is done, but the sidebar has no entry for
+setcraft until the first version is complete: the area is reached by typing
+`#/sets`. The last of SET1–SET6 and SET12 to be done adds the entry, and its
+*done when* includes it.
+
 **Later, and not tickets:** generating a set automatically, optimising its
 order, harmonic strategies beyond Camelot's conventional moves, objectives to
 optimise for, comparing a set's versions, and analysis of a set's musical
@@ -1096,7 +1104,8 @@ and archives of sets, and public share links are not planned at all.
 <a id="set1"></a>
 ### SET1 · The setcraft area, its model and a set's properties · m
 
-- **Change:** a `#/sets` route and a sidebar entry, in both builds. The
+- **Change:** a `#/sets` route in both builds, with no sidebar entry until the
+  first version is complete (see *Hidden until the first version* above). The
   model, `frontend/src/setcraft/model.ts`, is plain data. A session holds one
   library and any number of sets. A set holds its properties, its pool, its
   slots (each with candidate tracks, at most one of them chosen, and a note),
@@ -1118,8 +1127,9 @@ and archives of sets, and public share links are not planned at all.
   - **Documents:** `CLAUDE.md` gets a setcraft section, saying that it is a
     part of the page with logic of its own and not a view of a report, with
     the lane's rules, and its layout gets `frontend/src/setcraft/`.
-- **Done when:** in `selecta web` and on selecta.eigenomar.com, two sets
-  exist side by side, and every property can be set and cleared. A set with no
+- **Done when:** in `selecta web` and on selecta.eigenomar.com, `#/sets` opens
+  the area while the sidebar has no entry for it, two sets exist side by side,
+  and every property can be set and cleared. A set with no
   name shows the time it was created, a duplicate changes without changing its
   source, and the artwork shows on its set. `npm test` and `npm run build` pass,
   and the browser CSP is unchanged.
@@ -1160,10 +1170,12 @@ and archives of sets, and public share links are not planned at all.
   it from there. Nothing it reads changes. The library manager
   ([Phase 4](#phase-4--library-manager-with-rbxport-as-the-oracle)) needs the
   same move.
-- **Done when:** on the local library (3,514 tracks) and on the reference USB,
-  `rekordbox --export-csv` and `--duplicates-by-name` give byte-identical
-  output before and after the move, and so does the duplicate report on the
-  local library (6 groups). `selecta --help` works with no extras installed.
+- **Done when:** the harness's quick tier and its slow tier's `rekordbox`
+  check pass after the move, unchanged. They cover `rekordbox --export-csv`
+  and `--duplicates-by-name` on the frozen `master.db` (3,803 tracks, 4 groups
+  by name) and on the reference clone's own `export.pdb` (3,664 tracks, 137
+  groups by name), and the fingerprint duplicate report on the frozen
+  `master.db` (16 groups). `selecta --help` works with no extras installed.
   `CLAUDE.md`'s `core` and `rekordbox` sections say where the readers are.
 - **Needs:** nothing.
 
@@ -1597,6 +1609,15 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-29 · SET lane** · Prepared for focused work at the developer's
+  request. The harness now covers what SET3 must keep byte-identical: three
+  `rekordbox` checks added to the quick tier, on the frozen `master.db` and on
+  the reference clone's own `export.pdb`, and the fingerprint duplicate report
+  as the slow tier's first check. All pass, twice with identical hashes. On the
+  frozen copy's 3,803 tracks that report finds 16 groups, where the 3,514-track
+  library of SET3's old *done when* had 6, so SET3 now checks against the
+  harness. Setcraft stays out of the sidebar until its first version is
+  complete, so its tickets can ship as they are done.
 - **2026-11-29 · H5 split** · At the developer's request, H5 split into H5a,
   the quick tier, done, and three open parts: H5b, the slow and full tiers,
   which takes H5's issue; H5c, the browser tier; and H5d, the writer fixtures.

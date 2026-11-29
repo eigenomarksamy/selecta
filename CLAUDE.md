@@ -45,7 +45,8 @@ python build_browser.py                   # the browser build -> dist/ (npm ci, 
 python build_browser.py --no-install      # same, skipping npm ci
 npx wrangler dev                          # serves dist/ with _headers, http://127.0.0.1:8787
 
-python harness/regress.py                 # the regression harness's quick tier, ~2.5 min
+python harness/regress.py                 # the regression harness's quick tier, ~3 min
+python harness/regress.py slow            # its slow tier, ~2 min so far
 python harness/regress.py --only quality  # only the checks whose name holds "quality"
 python harness/regress.py quick --update  # record this run as the baseline
 ```
@@ -68,10 +69,14 @@ under [design](#design), and the regression harness reruns those baselines
   baseline's counts and the SHA-256 of every report with `harness/baseline.json`.
   The clone's root is replaced with `<clone>` in each report before it is
   hashed, so a moved clone keeps its baseline and no local path is tracked.
-  Exit 0 is a pass, 1 a difference, 2 a missing input. **Only the quick tier
-  exists so far**: `catalog` (backslash path), `catalog --missing-metadata`,
-  `analyze`, `rekordbox --export-csv`, `playlist-diff` on two playlists, and
-  `quality --limit 40`. The slow, full and browser tiers are still to come.
+  Exit 0 is a pass, 1 a difference, 2 a missing input. **The quick tier**, about
+  3 minutes: `catalog` (backslash path), `catalog --missing-metadata`, `analyze`,
+  `rekordbox --export-csv` and `--duplicates-by-name` on the frozen `master.db`
+  and on the clone's own `export.pdb`, `playlist-diff` on two playlists, and
+  `quality --limit 40`. **The slow tier** so far holds `rekordbox`'s fingerprint
+  duplicate report on the frozen `master.db`, about 2 minutes, which downloads
+  a temporary fpcalc when none is installed. The rest of the slow tier, the
+  full tier and the browser tier are still to come (plan, H5b, H5c).
 - **Its inputs stay out of git.** `harness/local.json`, git-ignored, is a JSON
   object whose `reference_clone` names the reference clone and whose `fixtures`
   names a folder for the fixtures; `SELECTA_REFERENCE_CLONE` and
@@ -575,8 +580,12 @@ fallback into play and fills them in.
 **Measured baseline** (the local library, 3,514 tracks): 290 candidate pairs,
 492 tracks fingerprinted, 6 groups; the report is byte-identical with fpcalc on
 PATH and with a borrowed one. `--export-csv` and `--duplicates-by-name` are
-byte-identical between runs on the same inputs. The library has grown since:
-the harness's frozen copy, taken 2026-11-29, exports 3,803 tracks.
+byte-identical between runs on the same inputs. The library has grown since.
+The harness's frozen copy, taken 2026-11-29, holds 3,803 tracks: 368 candidate
+pairs, 606 tracks fingerprinted, 16 confirmed pairs and 16 groups in 2m10s,
+byte-identical between runs, and 4 groups by name. On the reference clone's own
+`export.pdb`, 3,664 tracks load (3,586 with exported analysis, 78 by ID3 only),
+with 137 groups by name.
 
 #### `analyze`
 
