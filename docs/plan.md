@@ -248,7 +248,8 @@ ticket in this phase needs another.
   pass, but the browser version and which signatures 7.2's three hand runs
   gave weren't noted. As planned, 7.3 covered a run held up by its first
   install. The exact case of a run queued behind another call is left to a
-  scripted check, which [H5](#h5)'s browser tier could hold ([log](#log)).
+  scripted check, which [H5c](#h5c), the harness's browser tier, could hold
+  ([log](#log)).
 
 <a id="v8"></a>
 ### V8 · Encoding leftovers · *done*
@@ -464,14 +465,19 @@ wrong report. In the writers of Phases 4 and 7, it produces lost data.
 This phase needs Phase 1: the baselines are taken after its fixes.
 
 <a id="h5"></a>
-### H5 · The regression harness · l
+### H5 · The regression harness
+
+H5 was split on 2026-11-29, once its quick tier was done, into four parts:
+the quick tier (H5a, done), the slow and full tiers (H5b), the browser tier
+(H5c) and the writer fixtures (H5d). The writers need only H5d, which holds
+what their tests run against.
 
 **What it is.** The script runs each command on the reference clone into a
 scratch `--out-dir`. It compares the counts and the SHA-256 of every report that
 should come out byte-identical against a baseline file in JSON. The baseline can
 be tracked even though the reports cannot, because `.gitignore` excludes every
-`*.csv` and `*.txt`. The clone's path comes from an environment variable, and
-the clone and the fixture playlists stay out of git.
+`*.csv` and `*.txt`. The clone's path comes from an environment variable or a
+git-ignored settings file, and the clone and the fixtures stay out of git.
 
 | Tier | Runs | Fails when | Native time (measured) |
 | --- | --- | --- | --- |
@@ -485,21 +491,59 @@ the 12-track set, six duplicate pairs, already used for the browser checks.
 Every writer test runs against copies only. A writer that touches the original
 in a test is a bug.
 
-**The quick tier carries a `quality` sample** (decided 2026-11-29), so that a
-moved threshold in `quality/compare.py` fails the tier that is run on every
-change, not only the slow one.
+<a id="h5a"></a>
+#### H5a · The quick tier · *done*
 
-**Built so far** (2026-11-29): the quick tier, as `harness/regress.py` with
-`harness/baseline.json`. CLAUDE.md, *commands*, says how it runs and where its
-inputs are. The slow, full and browser tiers and the writer fixtures' set of
-12 tracks are still to come.
-
+- **Change:** `harness/regress.py` and `harness/baseline.json`, with the quick
+  tier above. It carries a `quality` sample (decided 2026-11-29), so that a
+  moved threshold in `quality/compare.py` fails the tier run on every change,
+  not only the slow one.
 - **Done when:** the quick tier passes on the current tree, and fails after a
-  threshold in `quality/compare.py` is changed on purpose. Both held on
-  2026-11-29: 7 of 7 passed, and moving `CLIP_RATE_PCT` from 0.1 to 0.2 failed
-  the `quality` sample (clipping 7 to 5 of 40).
+  threshold in `quality/compare.py` is changed on purpose.
 - **Needs:** [F5](#f5), [F6](#f6), [F8](#f8): its quick tier reads the local
   library, which pyrekordbox 0.5 cannot open. F1–F4 are done ([log](#log)).
+- **Result:** 7 of 7 checks pass in about 2.5 minutes on the reference clone,
+  twice with identical hashes, and moving `CLIP_RATE_PCT` from 0.1 to 0.2 fails
+  the `quality` sample (clipping 7 to 5 of 40). Its fixtures are a frozen copy
+  of `master.db`, 3,803 tracks, and two playlists built from the clone: the
+  self-playlist (3,628 rows) and a synthetic one (48 rows, each with its
+  expected outcome), which catches a bug in matching's shared normalization
+  that the self-playlist cannot. CLAUDE.md, *commands*, says how it runs
+  ([log](#log)).
+
+<a id="h5b"></a>
+#### H5b · The slow and full tiers · m
+
+- **Change:** the slow and full tiers above, as checks in `harness/regress.py`,
+  with their counts read from the reports and recorded in `baseline.json`.
+- **Done when:** both tiers pass on the current tree, their counts are the
+  baselines in the table above, and the slow tier fails after
+  `core/duplicates.py`'s fingerprint threshold is changed on purpose.
+- **Needs:** nothing: H5a is done.
+
+<a id="h5c"></a>
+#### H5c · The browser tier · m
+
+- **Change:** the `puppeteer-core` driver, committed this time, run by the
+  harness against `wrangler dev` on the reference clone. Its reports are
+  compared with the native run's once `/music/<folder>/…` is mapped back to the
+  clone's paths. It can also hold the scripted cancel that [V7](#v7) left for a
+  run queued behind another call.
+- **Done when:** `catalog` and `analyze` in the browser tier match native once
+  paths are mapped, and the tier fails when a report is changed on purpose.
+- **Needs:** nothing: H5a is done. **After:** H5b.
+
+<a id="h5d"></a>
+#### H5d · The writer fixtures · s
+
+- **Change:** the writer fixtures above in the harness's fixtures folder: the
+  frozen `master.db` H5a already keeps, and the 12-track set of six duplicate
+  pairs. A helper hands each writer test fresh copies, and checks afterwards
+  that the originals' hashes did not move.
+- **Done when:** a test that writes to its copy of `master.db` and of the
+  12 tracks passes, and the same test pointed at an original fails before it
+  writes.
+- **Needs:** nothing: H5a is done.
 
 ## Phase 3 — A place for state that persists
 
@@ -547,7 +591,7 @@ library, with its own backup and undo, so a writer of selecta's own is worth
 building only if handing off fails. This keeps every selecta command read-only
 for as long as possible.
 
-The tickets that import into Rekordbox or write need [H5](#h5), whose writer
+The tickets that import into Rekordbox or write need [H5d](#h5d), whose writer
 fixtures they use: L12 and L14, and L5 through them. L11 and L13 touch no library,
 so for them H5 is an *after*.
 
@@ -569,7 +613,7 @@ so for them H5 is an *after*.
   it. Record which playlist fields survive the import: order, nesting and names.
 - **Done when:** this plan records the format, and whether order, nesting and
   names each survive an import into Rekordbox and into rbxport.
-- **Needs:** [H5](#h5). **After:** L11.
+- **Needs:** [H5d](#h5d). **After:** L11.
 
 <a id="l13"></a>
 ### L13 · Produce playlists from reports · m
@@ -581,18 +625,18 @@ so for them H5 is an *after*.
   - the tracks `quality` flagged, by issue kind.
 - **Done when:** the feature writes all three kinds of playlist to `out/` in
   the format L12 found, from existing reports, and reads nothing else.
-- **Needs:** [L12](#l12), which needs H5.
+- **Needs:** [L12](#l12), which needs H5d.
 
 <a id="l14"></a>
 ### L14 · Import them into Rekordbox for real · s
 
-- **Change:** check against a scratch copy of `master.db` from H5's fixtures,
+- **Change:** check against a scratch copy of `master.db` from H5d's fixtures,
   never the live library. Diff the database before and after with
   `rbl-difftool`.
 - **Done when:** L13's playlists are imported into a scratch copy of `master.db`
-  from H5's fixtures, and `rbl-difftool`'s diff of that copy, before and after,
+  from H5d's fixtures, and `rbl-difftool`'s diff of that copy, before and after,
   is recorded in the [log](#log).
-- **Needs:** [L13](#l13), [H5](#h5).
+- **Needs:** [L13](#l13), [H5d](#h5d).
 
 <a id="l5"></a>
 ### L5 · Decide on direct writes · tbd
@@ -603,7 +647,7 @@ so for them H5 is an *after*.
   through `core/rekordbox_db.py`. Tag edits and moving analysis data in or out
   follow the same rules, and rbxport covers most of what they would do.
 - **Done when:** whether a writer is built is recorded in D2's row. If one is
-  built, its tests pass on H5's writer fixtures and never touch the original.
+  built, its tests pass on H5d's writer fixtures and never touch the original.
 - **Needs:** [L12](#l12), [L13](#l13), [L14](#l14). [D2](#open-decisions) is decided:
   hand off first.
 
@@ -672,9 +716,9 @@ are an *after*.
 #### G13 · Writing tags back · tbd · parked
 
 - **Change:** comes later, as a separate writer command, and only on request.
-- **Done when:** the writer is its own command, and its tests pass on H5's
+- **Done when:** the writer is its own command, and its tests pass on H5d's
   fixtures without touching an original file.
-- **Needs:** [G12](#g12), [H5](#h5), and your request. Parked until then.
+- **Needs:** [G12](#g12), [H5d](#h5d), and your request. Parked until then.
 
 ### Phase 6 — `dig`
 
@@ -746,7 +790,7 @@ format.
 - **Check:** load the result in Traktor and in Serato. A file that parses
   correctly does not prove a player accepts it, as rbxport's own README warns.
 
-Every ticket in this phase needs [H5](#h5).
+Every ticket in this phase needs [H5d](#h5d).
 
 <a id="x11"></a>
 ### X11 · Export to Traktor · l
@@ -754,7 +798,7 @@ Every ticket in this phase needs [H5](#h5).
 - **Change:** the export above, writing `collection.nml` to the destination.
 - **Done when:** the result loads in Traktor, and the run's report lists what
   did not carry over.
-- **Needs:** [H5](#h5).
+- **Needs:** [H5d](#h5d).
 
 <a id="x2"></a>
 ### X2 · Export to Serato · xl
@@ -764,7 +808,7 @@ Every ticket in this phase needs [H5](#h5).
   copy's audio stream is byte-identical apart from the tags.
 - **Done when:** the result loads in Serato, the regression check passes, and
   the originals are unchanged.
-- **Needs:** [H5](#h5). **After:** X11.
+- **Needs:** [H5d](#h5d). **After:** X11.
 
 ## Outside the phases
 
@@ -1453,7 +1497,7 @@ foundations are drawn thicker.
 flowchart LR
   subgraph writers["the writers"]
     direction LR
-    P1["Phase 1 · known debt<br/>F5–F7"] -->|"baselines after fixes"| P2["Phase 2 · harness<br/>H5"]
+    P1["Phase 1 · known debt<br/>F5–F7"] -->|"baselines after fixes"| P2["Phase 2 · harness<br/>H5a–H5d"]
     P2 -->|"fixtures for writers"| P4["Phase 4 · library manager<br/>L11–L14 and L5"]
     P2 --> P7["Phase 7 · Traktor, Serato<br/>X11, X2"]
     P4 -.->|"playlists, if built"| P7
@@ -1497,7 +1541,7 @@ D1–D4 were made on 2026-11-13 and D5–D6 on 2026-11-24, so none is open today
   breaking the command ([G11](#g11)).
 - **A bug in a writer loses library data.** Four things guard against it: each
   writer is its own command, it backs up first, it refuses to run while
-  Rekordbox has the file open, and its tests run on fixtures only ([H5](#h5)).
+  Rekordbox has the file open, and its tests run on fixtures only ([H5d](#h5d)).
 - **A long browser run stalled once, for no known cause.** One whole-library
   `duplicates` run stalled on 2026-10-24, and the three runs since have
   finished ([V6](#v6)).
@@ -1510,8 +1554,9 @@ What the tickets above work within, and what none of them changes on its own:
 - **Build:** `pip install -e ".[all]"`, the page with npm in `frontend/`, the
   browser build with `build_browser.py`, and the audio tools with
   `wasm/build.sh`.
-- **Tests:** none. Changes are verified by measured runs on the reference clone
-  (CLAUDE.md), and by [H5](#h5) once it exists.
+- **Tests:** no unit tests. Changes are verified by measured runs on the
+  reference clone (CLAUDE.md), and by [H5](#h5)'s harness, whose quick tier
+  exists ([H5a](#h5a)).
 - **CI:** none (see *Linux* below). **Branching:** work lands on `main`.
   **Releases:** none. The version is in `pyproject.toml`.
 - **Deployment:** Cloudflare's build of this repository deploys
@@ -1552,7 +1597,12 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
-- **2026-11-29 · H5** · The quick tier is built: `harness/regress.py` runs
+- **2026-11-29 · H5 split** · At the developer's request, H5 split into H5a,
+  the quick tier, done, and three open parts: H5b, the slow and full tiers,
+  which takes H5's issue; H5c, the browser tier; and H5d, the writer fixtures.
+  L12, L14, G13, X11 and X2 now need H5d, the part their tests use, instead of
+  all of H5.
+- **2026-11-29 · H5a** · The quick tier is built: `harness/regress.py` runs
   seven checks on the reference clone and compares their exit codes, counts and
   report hashes, with the clone's root taken out, against
   `harness/baseline.json`. It passes in about 2.5 minutes, twice with identical
