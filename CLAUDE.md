@@ -928,6 +928,16 @@ What is load-bearing:
   result. `--missing-metadata`: no cache 33–35 s, 64 KiB 18–20 s, 256 KiB 18 s,
   1 MiB 28 s. `?block=N` on the page (0 = off) overrides it and logs each run's
   I/O to `console.debug`, a measuring knob.
+- **Read retries for WebKit** (`worker.ts`, `READ_ATTEMPTS`). WebKit checks
+  each read of a picked file against the modification time it noted at the
+  pick, both cut to whole seconds, and on Windows converts a file's time
+  through two clocks' `now()`, so an exact whole second, as every file copied
+  from a FAT USB has, comes out as itself or as the second before. About half
+  such reads fail with `NotFoundError`, each try independently, so `readSync`
+  and `readAsync` retry up to 64 times; the longest run of failures over the
+  clone was 23, at ~1.5 ms each. A file that really changed after its pick
+  still fails. Every read of a picked file goes through one of the two, so a
+  new read site must too. WebKit logs a console error per failed try.
 - **Cancel interrupts Python, and a cancelled run changes no report.** `_headers`
   sends `Cross-Origin-Opener-Policy: same-origin` and
   `Cross-Origin-Embedder-Policy: require-corp` (Vite's browser-mode dev server
@@ -1043,10 +1053,12 @@ file in a tab (V5), and the three cancel paths no test could time (V7), passed
 by hand on 2026-11-24. Firefox 157 and WebKit 27.2 were checked through
 Playwright on 2026-11-24 (V3): the `webkitdirectory` picker, the module worker
 and the interrupt cancel work in both, and Firefox's `catalog` over the
-reference clone matches native. **Not verified:** real Safari. **Known
-failure:** in WebKit, runs over the clone's own files die at the first read
-with Pyodide's fatal `NotFoundError` from `FileReaderSync`, cause unknown
-(plan, V9). Drive Firefox and WebKit with `playwright-core` at the version
+reference clone matches native. WebKit's `catalog` over the whole clone exits
+0 with native's 3,840 tracks since its reads retry (2026-11-29, plan V9; the
+read retries bullet above), and on a 24-track folder its reports match native.
+**Not verified:** real Safari, playback in WebKit (Playwright's WebKit on
+Windows plays no MP3), and WebKit's time on the whole clone (plan, V12).
+Drive Firefox and WebKit with `playwright-core` at the version
 whose `browsers.json` matches the installed builds, and pick folders with
 `setFiles(<folder>)` on the file chooser **Choose folder…** opens.
 

@@ -848,11 +848,13 @@ refuses a folder, *use the other picker* under the button switches to that
 input. Either way the browser lists the whole folder first, which for a large
 USB takes it ~10 seconds before the page can show progress.
 
-Chrome, Edge and Firefox are checked. **Safari is untested.** In WebKit, the
-engine Safari uses, the folder picker, Python and cancel all work, but a run
-over a real library's files can stop at its first read with *Pyodide has
-suffered a fatal error*. The cause isn't known yet. Until it is, use Chrome,
-Edge or Firefox, or run selecta locally.
+Chrome, Edge and Firefox are checked. **Safari is untested.** WebKit, the
+engine Safari uses, was checked on Windows: the folder picker, Python, cancel
+and a run over a real library's files all work. On Windows, WebKit fails about
+half its reads of a file whose modification time falls on an exact second, as
+every file copied from a USB stick's FAT drive does. The page retries those
+reads, so a run goes through, and the browser's console shows one *Failed to
+load resource* error for each retry. Playback wasn't checked in WebKit.
 
 Only what a command reads is handed to Python: audio files, the Rekordbox
 analysis folder (`PIONEER/USBANLZ`), and the USB's own database

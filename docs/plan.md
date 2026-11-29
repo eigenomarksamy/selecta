@@ -94,8 +94,9 @@ Of the front ends, `selecta web` is done. Its one planned item, a timeline view
 of `analyze`'s phrases, is deferred ([Phase 1](#deferred-on-purpose)). The
 browser build runs every command and deploys to selecta.eigenomar.com. The
 playlist commands were checked there with a real Spotify login on 2026-11-19
-([V1](#v1)). Firefox was checked on 2026-11-24 ([V3](#v3)). In WebKit, runs
-over a real library's files fail ([V9](#v9)), and real Safari is untested.
+([V1](#v1)). Firefox and WebKit were checked on 2026-11-24 ([V3](#v3)).
+WebKit's failed reads of a real library's files were worked around on
+2026-11-29 ([V9](#v9)), and real Safari is untested.
 
 The five planned features are the library manager, Serato/Traktor export,
 rbxport integration, genre enrichment and `selecta dig`. They are designed in
@@ -132,7 +133,9 @@ The check no simulation could stand in for, a real Spotify login
 on 2026-11-21, and the library-scale runs ([V5](#v5)) and the three cancel
 paths ([V7](#v7)) on 2026-11-24. The same day, a session checked Firefox and
 WebKit ([V3](#v3)) and the encoding leftovers ([V8](#v8)), and WebKit's failure
-to read the clone's files became [V9](#v9). A real Cloudflare deploy of the browser build was checked on
+to read the clone's files became [V9](#v9). Its cause, WebKit's check of a
+picked file's modification time, was found and worked around on 2026-11-29,
+and timing WebKit's whole-clone run became [V12](#v12). A real Cloudflare deploy of the browser build was checked on
 2026-11-09 ([log](#log)). Beyond that, both front ends were tested only against
 fakes: a simulated Spotify API, `wrangler dev`, and headless Edge driven through
 CDP. This phase needs no new code unless a check fails.
@@ -264,7 +267,7 @@ ticket in this phase needs another.
   ffprobe that WSL lacks ([log](#log)).
 
 <a id="v9"></a>
-### V9 · WebKit can't read the clone's picked files · m
+### V9 · WebKit can't read the clone's picked files · m · *done*
 
 - **Check:** in Playwright's WebKit 27.2 on Windows, a run over files picked
   from the reference clone fails at its first read with a Pyodide fatal
@@ -281,6 +284,50 @@ ticket in this phase needs another.
   stubs, the size of the pick, the 1,000-file staging chunks or the OS file
   cache ([log](#log)).
 - **Needs:** nothing. A Mac or an iPhone would answer the Safari half.
+- **Result:** the cause is WebKit's, not selecta's or Pyodide's, and the
+  worker now works around it. WebKit checks each read of a picked file against
+  the modification time it noted at the pick, both cut to whole seconds
+  (`FileStream::getSize`). On Windows it converts a file's time through two
+  clocks' `now()` (`toTimeT` in `WTF/FileSystem.cpp`), so a time on an exact
+  whole second comes out as itself or as the second before, and a read that
+  disagrees with the pick fails with `NotFoundError`. Every audio file on the
+  clone has a time on a whole, even second, FAT's resolution carried over by
+  the copy, and the fresh copies that passed had new times. On 60 of the
+  clone's files, copied into a scratch folder: old times failed 36–47 per run,
+  new times 0, old times plus 1 ms 0, and recent times on a whole second
+  34–47. A plain page reading them with `FileReaderSync`, with no Pyodide,
+  failed the same way, and Firefox read all 3,856 files. Each try is a fresh
+  coin toss, so the worker retries a read that fails with `NotFoundError`, up
+  to 64 times (`READ_ATTEMPTS`): the WORKERFS reads Python and the audio tools
+  make, and the copy of a single picked file. Over the clone's 3,856 files the
+  longest run of failures before a read went through was 23. In WebKit 27.2,
+  on a local build under `wrangler dev`, `catalog` over the whole clone exited
+  0 with 3,840 tracks, native's count, and on `Contents/UnknownArtist` (24
+  tracks) its CSV and cross-validation were identical to native once paths
+  were mapped and line endings ignored. WebKit logs a "Failed to load
+  resource" console error for every failed try, 12,057 in the whole-clone
+  run, which a page can't silence. Playback is unchecked in WebKit: Playwright's
+  WebKit on Windows plays no MP3, fresh copies included. Whether real Safari
+  fails too is still open: the two-clock conversion is WebKit's fallback for a
+  standard library whose file clock has no exact one, and which branch macOS
+  takes wasn't checked. [V12](#v12) times the whole-clone run ([log](#log)).
+
+<a id="v12"></a>
+### V12 · Time WebKit's whole-clone run with V9's read retries · s
+
+- **Check:** time `catalog` over the whole reference clone in Playwright's
+  WebKit on the live site once V9's change is deployed, from the click on
+  *Run* to the exit code the job page prints, with the console captured and
+  without, and set it beside Firefox's 14–17 s and native's.
+- **Done when:** this plan and CLAUDE.md's measured baseline give WebKit's
+  time on the clone's 3,856 audio files, its count of retried reads, and
+  whether capturing the console's per-retry errors costs time. If the retries
+  make WebKit much slower than Firefox, the README says so beside the WebKit
+  limit.
+- **Known so far:** one run on 2026-11-29, against a local build with the
+  console captured, took about 113 s from the first click on *Run*. That
+  figure counts the wait for the pick to mount, so it isn't a measurement.
+- **Needs:** V9 deployed.
 
 ## Phase 1 — Known debt in what exists
 
@@ -1401,7 +1448,7 @@ flowchart LR
   end
   subgraph network["the network features"]
     direction LR
-    P0["Phase 0 · verify<br/>V1, V3–V9"] -->|"V1: real login checked"| P3["Phase 3 · state root<br/>S5"]
+    P0["Phase 0 · verify<br/>V1, V3–V9, V12"] -->|"V1: real login checked"| P3["Phase 3 · state root<br/>S5"]
     P3 -->|"cache"| P5["Phase 5 · genre enrichment<br/>G0 and G9–G13"]
     P5 -->|"genres for scoring"| P6["Phase 6 · dig<br/>R11–R15"]
   end
@@ -1493,6 +1540,14 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-29 · V9, V12** · V9 done. WebKit on Windows fails about half
+  the reads of a picked file whose modification time is an exact whole
+  second, as every file copied from a FAT USB has, because it compares each
+  read's time with the pick's through a conversion that can land a second
+  early. The worker now retries a read that fails with `NotFoundError`, up to
+  64 times, and `catalog` over the whole clone exits 0 in WebKit 27.2 with
+  3,840 tracks. The measurements are in V9's result. V12 added at the
+  developer's request, to time that run once V9 is deployed.
 - **2026-11-27 · W15** · Done: a button back to eigenomar.com at the foot of
   the browser build's sidebar, opening a new tab, and at the end of the
   sidebar's row on a phone. The CSP is unchanged.

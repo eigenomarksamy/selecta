@@ -41,7 +41,47 @@ const KEEP_BLOCKS = 4;
 const TOOL_BLOCK_SIZE = 1024 * 1024;
 const TOOL_KEEP_BLOCKS = 2;
 
+/**
+ * Tries per read of a picked file before its error stands. WebKit on Windows
+ * fails about half the reads of a file whose modification time is a whole
+ * second, which a file copied from a FAT USB always has, with `NotFoundError`.
+ * It checks a read by comparing the file's modification time with the one it
+ * noted at the pick, both cut to whole seconds, and its Windows conversion of a
+ * file's time reads two clocks, so a whole second comes out as itself or as the
+ * second before. Each try is a fresh coin toss: over the reference clone's
+ * 3,856 files, the longest run of failures before a read went through was 22,
+ * at ~1.5 ms each. A file that really changed after its pick fails every try,
+ * so its error still stands.
+ */
+const READ_ATTEMPTS = 64;
+
 declare const FileReaderSync: { new (): { readAsArrayBuffer(blob: Blob): ArrayBuffer } };
+
+function isNotFound(err: unknown): boolean {
+  return (err as { name?: unknown } | null)?.name === "NotFoundError";
+}
+
+/** A picked file's bytes, read synchronously; see READ_ATTEMPTS. */
+function readSync(reader: InstanceType<typeof FileReaderSync>, blob: Blob): ArrayBuffer {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return reader.readAsArrayBuffer(blob);
+    } catch (err) {
+      if (!isNotFound(err) || attempt >= READ_ATTEMPTS) throw err;
+    }
+  }
+}
+
+/** A picked file's bytes, read asynchronously; see READ_ATTEMPTS. */
+async function readAsync(blob: Blob): Promise<ArrayBuffer> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await blob.arrayBuffer();
+    } catch (err) {
+      if (!isNotFound(err) || attempt >= READ_ATTEMPTS) throw err;
+    }
+  }
+}
 
 interface Scope {
   postMessage(message: FromWorker, transfer?: Transferable[]): void;
@@ -442,7 +482,7 @@ function mount(name: string, files: Staged[]): MountedFolder {
 async function writePicked(name: string, file: File): Promise<string> {
   const path = `${info.picked_root}/${name.replace(/[\\/]/g, "_")}`;
   fs.mkdirTree(info.picked_root);
-  fs.writeFile(path, new Uint8Array(await file.arrayBuffer()));
+  fs.writeFile(path, new Uint8Array(await readAsync(file)));
   return path;
 }
 
@@ -469,7 +509,7 @@ function cacheReads(workerfs: WorkerFs, blockSize: number, keep: number): void {
   const reader = new FileReaderSync();
   const slice = (blob: Blob, start: number, end: number) => {
     const t = performance.now();
-    const bytes = new Uint8Array(reader.readAsArrayBuffer(blob.slice(start, end)));
+    const bytes = new Uint8Array(readSync(reader, blob.slice(start, end)));
     io.reads++;
     io.bytes += bytes.length;
     io.ms += performance.now() - t;
