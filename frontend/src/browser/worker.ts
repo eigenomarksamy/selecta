@@ -137,11 +137,12 @@ let wrote: string[] = [];
 const io = { reads: 0, bytes: 0, ms: 0 };
 
 class CallError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
+  // A declared field: `erasableSyntaxOnly` refuses parameter properties.
+  status: number;
+
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }
 

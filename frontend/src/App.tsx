@@ -10,6 +10,7 @@ import { ReportPage } from "./pages/ReportPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { SpotifySetup } from "./pages/SpotifySetup";
 import { href, useRoute } from "./router";
+import { SetsPage } from "./setcraft/SetsPage.tsx";
 
 /** How often the sidebar refreshes the job list, which is what lights up a running job. */
 const JOBS_POLL_MS = 2500;
@@ -88,6 +89,9 @@ export function App() {
     page = <ReportPage key={path + route.query.get("view")} path={path} forceTable={route.query.get("view") === "table"} />;
   } else if (section === "spotify") {
     page = <SpotifySetup session={session} section={route.query.get("section")} />;
+  } else if (section === "sets") {
+    // Setcraft. No sidebar entry until its first version is complete (plan, the SET lane).
+    page = <SetsPage setId={arg} />;
   } else {
     page = <Home commands={commands} jobs={jobs} session={session} />;
   }

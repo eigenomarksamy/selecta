@@ -97,12 +97,15 @@ export type FormValue = string | boolean | null;
 export type FormValues = Record<string, FormValue>;
 
 export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-    public body: Record<string, unknown> | null = null,
-  ) {
+  // Declared fields rather than constructor parameter properties, which
+  // `erasableSyntaxOnly` refuses: Node's type stripping cannot run them.
+  status: number;
+  body: Record<string, unknown> | null;
+
+  constructor(status: number, message: string, body: Record<string, unknown> | null = null) {
     super(message);
+    this.status = status;
+    this.body = body;
   }
 }
 

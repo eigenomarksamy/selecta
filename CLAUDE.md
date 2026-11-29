@@ -38,6 +38,7 @@ selecta playlist-diff "D:\export.csv" "F:\Songs"             # CSV export: no ac
 selecta playlist-export "<spotify playlist link>"            # -> out/playlist-export/<name>.csv
 
 cd frontend; npm install; npm run build   # builds the page into src/selecta/web/static/
+cd frontend; npm test                     # setcraft's logic, node --test, no dependency
 selecta web                               # http://127.0.0.1:8770, opens the browser
 
 wsl bash wasm/build.sh                    # the audio tools as WebAssembly -> wasm/prebuilt/ (~5 min once); commit them
@@ -115,7 +116,8 @@ The baselines the harness does not cover yet are still checked by hand:
 Before proposing a commit, run whatever the change touches: `selecta --help`
 and the affected command on real inputs against its baseline, which for a
 change to a command or to `core` means `python harness/regress.py`; `npm run build`
-in `frontend/` for any page change (it type-checks first); and `python
+in `frontend/` for any page change (it type-checks first), and `npm test` there
+too for a change to setcraft; and `python
 build_browser.py --no-install` for a change to the browser build or anything it
 ships. State how many tracks each figure was measured on.
 
@@ -188,6 +190,7 @@ extend. What the existing structure already decides for them:
 | `src/selecta/web/static/` | The built page. Gitignored, written by `npm run build` in `frontend/` |
 | `frontend/` | The page's source: React 19, TypeScript 7, Vite 8. `package-lock.json` is committed, `node_modules/` is not |
 | `src/selecta/browser.py` | The browser build's Python half. **A front end like `cli.py` and `selecta.web`, not a feature**; imports no feature |
+| `frontend/src/setcraft/` | Setcraft, the part of the page for composing DJ sets: its model and logic as plain modules with `*.test.ts` beside them, and its pages; see [setcraft](#setcraft) |
 | `frontend/src/browser/` | The browser build's page side: the API swapped in for `src/api.ts`, the Pyodide worker, the audio tools' runner (`tools.ts`), the Spotify login, `_headers` |
 | `wasm/` | The browser build's audio tools: `build.sh` (Linux or WSL only) builds fpcalc, ffprobe and `selecta_ffmpeg.c` as WebAssembly into `wasm/prebuilt/`, **committed** with its `stamp.json`, because Cloudflare's build cannot run `build.sh` |
 | `build_browser.py` | Builds the browser version into `dist/` (gitignored): page, self-hosted Pyodide, wheels, and `wasm/prebuilt/`'s modules |
@@ -1112,6 +1115,57 @@ Windows plays no MP3), and WebKit's time on the whole clone (plan, V12).
 Drive Firefox and WebKit with `playwright-core` at the version
 whose `browsers.json` matches the installed builds, and pick folders with
 `setFiles(<folder>)` on the file chooser **Choose folder…** opens.
+
+### setcraft
+
+Setcraft composes, checks and documents DJ sets (plan, the SET lane). **It is a
+part of the page with logic and data of its own, not a view of a command's
+report**, so it breaks two habits the rest of the page has: it keeps state, and
+it has tests. It is the same TypeScript in `selecta web` and the browser build
+(plan, D5), and Python only reads the libraries the page cannot, through a
+command of their own (SET4). It is at `#/sets`, and **it has no sidebar entry
+until its first version, SET1–SET6 and SET12, is complete**: every push
+deploys, so each ticket ships as it is done, and the last of them adds the entry.
+
+- **The model is plain data** (`model.ts`): a session holds a library and its
+  sets, and a set its properties, pool, slots and candidates, phases, versions,
+  dismissed warnings and settings. No class, Map or Date, because SET5 writes a
+  session to a file and to sessionStorage as it is held, and every operation is
+  a pure function returning a new session. A later ticket that adds a field adds
+  it as an optional one. A set refers to a track by its library id and keeps a
+  copy of its metadata, so it reads the same against another library. A cleared
+  property is absent, never an empty string.
+- **The session lives in `store.ts`**, outside React, so leaving `#/sets` and
+  coming back keeps it. Until SET5 it lasts as long as the page: a reload ends
+  it.
+- **Logic stays apart from the page**: every rule and format is a plain `.ts`
+  module with a `*.test.ts` beside it, and `npm test` runs them with
+  `node --test`. Node 24 strips the types itself, so there is no test dependency,
+  and that is why `tsconfig.json` has `allowImportingTsExtensions` and
+  `erasableSyntaxOnly`: setcraft's modules import each other with their `.ts`
+  extension, which Node needs, and no file in `src/` may use syntax that type
+  stripping cannot remove (enums, namespaces, constructor parameter
+  properties). `ApiError` and the worker's `CallError` declare their fields for
+  that reason.
+- **Artwork is drawn on a canvas, never shown through a URL** (`artwork.ts`,
+  `Artwork.tsx`). The browser build's CSP has `img-src 'self'`, which blocks a
+  `data:` image in an `<img>` or a CSS background, and the lane keeps the CSP
+  closed. So the data URL the set holds is turned back into bytes, decoded with
+  `createImageBitmap`, which loads nothing, and drawn. `selecta web`'s CSP
+  allows `data:` images, but it takes the same path, so the two builds behave
+  alike. PNG, JPEG, WebP and GIF; SVG is refused, since `createImageBitmap`
+  cannot decode it.
+- **What the user wrote is shown `.as-is`**: names, styles, genres, a medium in
+  their own words, notes. The page lowercases its own text; the user's keeps its
+  case, as the library's will.
+
+**Verified** (SET1, 2026-11-29) with Chrome through `playwright-core`, in
+`selecta web` and in the browser build under `wrangler dev`, which serves the
+deployed `_headers`: two sets side by side, every property set and cleared, an
+unnamed set named by its creation time, a duplicate edited without changing its
+source, a deleted set gone, the artwork painted on 100% of its canvas, no CSP
+violation and no console error, in light and dark and at a phone's width
+without sideways scrolling. 14 tests in `npm test`.
 
 ### conventions
 

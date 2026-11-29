@@ -103,7 +103,9 @@ The five planned features are the library manager, Serato/Traktor export,
 rbxport integration, genre enrichment and `selecta dig`. They are designed in
 the README's [Ideas](../README.md#ideas--not-implemented) section, and none has
 any code yet. Setcraft, a part of the page for composing DJ sets, is planned in
-[the SET lane](#the-set-lane-setcraft) and has no code yet either.
+[the SET lane](#the-set-lane-setcraft). Its area, model and a set's properties
+exist since [SET1](#set1), at `#/sets`, out of the sidebar until its first
+version is complete.
 
 ## Rules every phase keeps
 
@@ -1102,7 +1104,7 @@ progression beyond key and BPM. Uploading recordings or linking them, folders
 and archives of sets, and public share links are not planned at all.
 
 <a id="set1"></a>
-### SET1 · The setcraft area, its model and a set's properties · m
+### SET1 · The setcraft area, its model and a set's properties · *done*
 
 - **Change:** a `#/sets` route in both builds, with no sidebar entry until the
   first version is complete (see *Hidden until the first version* above). The
@@ -1134,6 +1136,17 @@ and archives of sets, and public share links are not planned at all.
   source, and the artwork shows on its set. `npm test` and `npm run build` pass,
   and the browser CSP is unchanged.
 - **Needs:** nothing. [D5](#open-decisions) is decided.
+- **Result:** `frontend/src/setcraft/`: `model.ts`, `duration.ts` for the
+  target length (h:mm, h:mm:ss, or minutes), `artwork.ts`, `store.ts` and the
+  pages, at `#/sets` with no sidebar entry. `npm test` runs 14 tests. Two
+  findings. The browser CSP's `img-src 'self'` blocks artwork held as a data
+  URL in an `<img>`, so it is decoded with `createImageBitmap` and drawn on a
+  canvas, and the CSP is unchanged. And the page did use syntax
+  `erasableSyntaxOnly` refuses: `ApiError` and the worker's `CallError` had
+  constructor parameter properties, now declared fields. Checked with Chrome in
+  `selecta web` and in the browser build under `wrangler dev`, which serves the
+  deployed headers: every point above holds, with no CSP violation or console
+  error, in light and dark and at a phone's width ([log](#log)).
 
 <a id="set2"></a>
 ### SET2 · A library from a Rekordbox XML · m
@@ -1609,6 +1622,13 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-29 · SET1** · Done: setcraft's area at `#/sets`, with no sidebar
+  entry yet, its model as plain data, a set's properties, and `npm test`,
+  selecta's first unit tests (14). The artwork is drawn on a canvas, because the
+  browser CSP blocks a data URL in an `<img>`, and the CSP is unchanged. Two
+  classes lost their constructor parameter properties for
+  `erasableSyntaxOnly`. Checked in both builds with Chrome, the browser build
+  under the deployed headers.
 - **2026-11-29 · SET lane** · Prepared for focused work at the developer's
   request. The harness now covers what SET3 must keep byte-identical: three
   `rekordbox` checks added to the quick tier, on the frozen `master.db` and on
