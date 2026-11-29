@@ -19,3 +19,6 @@ frontend/node_modules/
 src/selecta/web/static/
 # wrangler dev / deploy state
 .wrangler/
+# the regression harness's local settings: where this machine keeps the
+# reference clone and the fixtures (harness/local.example.json)
+harness/local.json

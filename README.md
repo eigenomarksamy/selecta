@@ -973,11 +973,16 @@ wrangler.jsonc        Cloudflare Workers config that serves dist/
 docs/rekordbox.md     detailed Rekordbox reference
 docs/analyze.md       detailed ANLZ / phrase-analysis reference
 docs/plan.md          what comes next, as tickets
+harness/              the regression harness: reruns the measured baselines
+  regress.py          runs each command on a reference USB and compares with the baseline
+  baseline.json       the counts and report hashes it compares against
 ```
 
 Examples assume Windows, PowerShell and drive letters; the commands run on
-Linux too. There is no test suite; changes are verified by running the tools
-against a real folder or USB. Catalog CSVs and reports are gitignored.
+Linux too. There is no unit test suite. Changes are verified by running the
+tools against a real folder or USB, and by `python harness/regress.py`, which
+reruns the measured baselines on a reference USB kept outside the repository
+and fails on any difference. Catalog CSVs and reports are gitignored.
 
 ## License
 

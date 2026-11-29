@@ -44,6 +44,10 @@ wsl bash wasm/build.sh                    # the audio tools as WebAssembly -> wa
 python build_browser.py                   # the browser build -> dist/ (npm ci, Pyodide, wheels, tools)
 python build_browser.py --no-install      # same, skipping npm ci
 npx wrangler dev                          # serves dist/ with _headers, http://127.0.0.1:8787
+
+python harness/regress.py                 # the regression harness's quick tier, ~2.5 min
+python harness/regress.py --only quality  # only the checks whose name holds "quality"
+python harness/regress.py quick --update  # record this run as the baseline
 ```
 
 `pyproject.toml` is the only Python dependency manifest; there is no
@@ -54,9 +58,44 @@ installed; see `core/fpcalc_fetch.py`.) Both are documented in a comment at the
 bottom of `pyproject.toml`. pyacoustid is deliberately *not* a dependency; see
 `core/fingerprint.py`. Node builds the page and is never needed at run time.
 
-**There is no test suite, linter config or CI.** Changes are verified by running
-the tools on real inputs and comparing against the measured baselines under
-[design](#design):
+**There is no unit test suite, linter config or CI.** Changes are verified by
+running the tools on real inputs and comparing against the measured baselines
+under [design](#design), and the regression harness reruns those baselines
+(plan, H5):
+
+- **`harness/regress.py`** runs each command on the reference clone into
+  `out/harness/`, replaced on every run, and compares the exit code, the
+  baseline's counts and the SHA-256 of every report with `harness/baseline.json`.
+  The clone's root is replaced with `<clone>` in each report before it is
+  hashed, so a moved clone keeps its baseline and no local path is tracked.
+  Exit 0 is a pass, 1 a difference, 2 a missing input. **Only the quick tier
+  exists so far**: `catalog` (backslash path), `catalog --missing-metadata`,
+  `analyze`, `rekordbox --export-csv`, `playlist-diff` on two playlists, and
+  `quality --limit 40`. The slow, full and browser tiers are still to come.
+- **Its inputs stay out of git.** `harness/local.json`, git-ignored, is a JSON
+  object whose `reference_clone` names the reference clone and whose `fixtures`
+  names a folder for the fixtures; `SELECTA_REFERENCE_CLONE` and
+  `SELECTA_HARNESS_FIXTURES` override it. The fixtures are a frozen copy of `master.db`
+  (`freeze-master-db`, with Rekordbox closed), so the live library can change
+  without moving a baseline, and the two playlists, each built once from the
+  clone (`self-playlist`, `synthetic-playlist`) and pinned by its hash.
+- **A deliberate change to a report is recorded with `--update`**, which shows
+  what moves, refuses while a check fails on its own terms (an invalid audit, a
+  synthetic row off its `expected`), and is committed with the change that
+  caused it. A run on inputs other than the baseline's says so first.
+- **The synthetic playlist is not redundant with the self-playlist.** The
+  self-playlist spells both sides of each match alike, so a bug in the
+  normalization `matching.py` runs on both cancels out there. The synthetic one
+  spells them as Spotify would, and its `expected` column is the answer:
+  dropping `extended` from `NEUTRAL_VERSION_WORDS` passes the self-playlist and
+  fails it. Measured on the clone: self-playlist 3,619 owned, 7 maybe, 1
+  missing, 1 mismatch of 3,628, every one explained by the matching rules;
+  synthetic 48 of 48 as built.
+- **Verified**: the quick tier passes on the current tree, twice with identical
+  hashes, and fails when `CLIP_RATE_PCT` is moved from 0.1 to 0.2 (clipping 7 to
+  5 of the 40 files).
+
+The baselines the harness does not cover yet are still checked by hand:
 
 - **The reference clone** is a full copy of the reference Pioneer USB: 3,664
   audio files, 3,665 analysed tracks, 29,593 files in all. It lives outside the
@@ -69,7 +108,8 @@ the tools on real inputs and comparing against the measured baselines under
   and a change that should not move a report is checked that way.
 
 Before proposing a commit, run whatever the change touches: `selecta --help`
-and the affected command on real inputs against its baseline; `npm run build`
+and the affected command on real inputs against its baseline, which for a
+change to a command or to `core` means `python harness/regress.py`; `npm run build`
 in `frontend/` for any page change (it type-checks first); and `python
 build_browser.py --no-install` for a change to the browser build or anything it
 ships. State how many tracks each figure was measured on.
@@ -150,6 +190,7 @@ extend. What the existing structure already decides for them:
 | `docs/rekordbox.md` | Detailed Rekordbox reference |
 | `docs/analyze.md` | Detailed ANLZ and phrase-analysis reference |
 | `docs/plan.md` | The plan; see [plan](#plan) |
+| `harness/` | The regression harness: `regress.py` and `baseline.json`, with the git-ignored `local.json` naming this machine's inputs; see [commands](#commands) |
 | `project.yaml` | The repository's manifest for the eigenomar ecosystem: where the plan and the other documents are |
 | `out/`, `tmp/` | Reports and scratch, untracked (gitignored) |
 
@@ -534,7 +575,8 @@ fallback into play and fills them in.
 **Measured baseline** (the local library, 3,514 tracks): 290 candidate pairs,
 492 tracks fingerprinted, 6 groups; the report is byte-identical with fpcalc on
 PATH and with a borrowed one. `--export-csv` and `--duplicates-by-name` are
-byte-identical between runs on the same inputs.
+byte-identical between runs on the same inputs. The library has grown since:
+the harness's frozen copy, taken 2026-11-29, exports 3,803 tracks.
 
 #### `analyze`
 

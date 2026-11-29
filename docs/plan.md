@@ -77,7 +77,8 @@ it. A new ticket gets its issue when it is added.
 ## Where selecta stands
 
 Checked 2026-11-18. All seven commands run natively, in `selecta web`, and in
-the browser build. Version 0.2.0, no test suite and no CI. This is what is
+the browser build. Version 0.2.0, no unit tests and no CI; the regression
+harness's quick tier exists since 2026-11-29 ([H5](#h5)). This is what is
 still open in each command:
 
 | Command | Status | What is still open | Tickets |
@@ -474,7 +475,7 @@ the clone and the fixture playlists stay out of git.
 
 | Tier | Runs | Fails when | Native time (measured) |
 | --- | --- | --- | --- |
-| Quick | `catalog` with a backslash path, `catalog --missing-metadata`, `analyze`, `rekordbox --export-csv`, `playlist-diff` against the fixture playlist CSVs | A hash changes. The audit is not `is_valid: True`. A count moves off its baseline: 36 tracks missing metadata, 3,655 beat grids, 3,646 tracks with phrases, 76,118 phrases, 0 unknown labels | `catalog` 8.3 s, `--missing-metadata` 5.6 s, `analyze` 49 s warm, all on 3,664–3,665 tracks |
+| Quick | `catalog` with a backslash path, `catalog --missing-metadata`, `analyze`, `rekordbox --export-csv` on the frozen `master.db`, `playlist-diff` against the self-playlist and the synthetic playlist, `quality --limit 40` | A hash changes. The audit is not `is_valid: True`. A synthetic row comes out other than its `expected`. A count moves off its baseline: 36 tracks missing metadata, 3,655 beat grids, 3,646 tracks with phrases, 76,118 phrases, 0 unknown labels, 3,803 exported tracks, the playlists' outcomes, and the sample's 10 flagged | 2–2.5 min in all: `catalog` 9–10 s, `--missing-metadata` 5 s, `analyze` 54–62 s, `rekordbox` 2 s, each `playlist-diff` 6–12 s, `quality` 28–34 s, on 3,664–3,665 tracks (the sample on 40) |
 | Slow | `duplicates`, `quality --limit 100` | The count moves off 158 groups, 178 confirmed pairs or 64,157 candidate pairs. The 100-track `quality` CSV is not identical | 9m12s on 3,664 tracks; about 2m15s on 100 tracks at 8 jobs |
 | Full | `quality` on the whole clone | The count moves off 484 flagged tracks or off the per-kind counts | 52m20s warm on 3,664 tracks |
 | Browser | The `puppeteer-core` driver, committed, against `wrangler dev` | A report differs from native once paths are mapped | `catalog` 21 s, `analyze` 85–88 s, on the reference USB |
@@ -484,8 +485,19 @@ the 12-track set, six duplicate pairs, already used for the browser checks.
 Every writer test runs against copies only. A writer that touches the original
 in a test is a bug.
 
+**The quick tier carries a `quality` sample** (decided 2026-11-29), so that a
+moved threshold in `quality/compare.py` fails the tier that is run on every
+change, not only the slow one.
+
+**Built so far** (2026-11-29): the quick tier, as `harness/regress.py` with
+`harness/baseline.json`. CLAUDE.md, *commands*, says how it runs and where its
+inputs are. The slow, full and browser tiers and the writer fixtures' set of
+12 tracks are still to come.
+
 - **Done when:** the quick tier passes on the current tree, and fails after a
-  threshold in `quality/compare.py` is changed on purpose.
+  threshold in `quality/compare.py` is changed on purpose. Both held on
+  2026-11-29: 7 of 7 passed, and moving `CLIP_RATE_PCT` from 0.1 to 0.2 failed
+  the `quality` sample (clipping 7 to 5 of 40).
 - **Needs:** [F5](#f5), [F6](#f6), [F8](#f8): its quick tier reads the local
   library, which pyrekordbox 0.5 cannot open. F1–F4 are done ([log](#log)).
 
@@ -1540,6 +1552,17 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-29 · H5** · The quick tier is built: `harness/regress.py` runs
+  seven checks on the reference clone and compares their exit codes, counts and
+  report hashes, with the clone's root taken out, against
+  `harness/baseline.json`. It passes in about 2.5 minutes, twice with identical
+  hashes, and fails when `CLIP_RATE_PCT` moves. The quick tier gained a
+  `quality --limit 40` sample, since its *done when* needs a `quality` check.
+  Two findings: the local library has grown to 3,803 tracks from the 3,514 its
+  baseline was measured on, so the harness reads a frozen copy; and a
+  synthetic playlist, built from the clone with each row's answer, catches a
+  bug in matching's shared normalization that the self-playlist cannot, since
+  that bug lands on both of its sides alike.
 - **2026-11-29 · V9, V12** · V9 done. WebKit on Windows fails about half
   the reads of a picked file whose modification time is an exact whole
   second, as every file copied from a FAT USB has, because it compares each

@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "inputs": {
+    "reference_clone": {
+      "files": 29593,
+      "bytes": 50255438651
+    },
+    "master_db": {
+      "sha256": "97340bc2955d5ad4bc50f1f05c78bf81d6408d1045d60afa2f661bfb1eb1583d"
+    },
+    "self_playlist": {
+      "sha256": "a46a29796b223e1aece31030bd08b076fbb07bbdbf9ca017b351554afaab20eb"
+    },
+    "synthetic_playlist": {
+      "sha256": "5cb3c31312b3ff642fa1451fb796a1b70903a89c60b6556526482ce61c4ed384"
+    }
+  },
+  "checks": {
+    "catalog": {
+      "tier": "quick",
+      "exit": 0,
+      "counts": {
+        "audit_is_valid": true,
+        "mp3_files": 3840,
+        "exported_rows": 3840,
+        "missing_from_csv": 0,
+        "extra_in_csv": 0,
+        "duplicate_csv_entries": 0
+      },
+      "reports": {
+        "win32": {
+          "export": "1fa8727429c6a559a82a6699e754e92343bc0e5e02613e37ce17287ad7b0f045",
+          "sidecar": "3107ab7db74808be466c5b7f2f5f7e05059e6b11bda6b87fc7bc2772b65f3d15"
+        }
+      },
+      "taken": "2026-11-29"
+    },
+    "catalog --missing-metadata": {
+      "tier": "quick",
+      "exit": 0,
+      "counts": {
+        "missing": 36,
+        "title_only": 3,
+        "artist_only": 16,
+        "both": 17,
+        "unreadable": 0
+      },
+      "reports": {
+        "win32": {
+          "report": "6321f80306261c993df684df9d509c55b9e0fb03748244e5cc41e169bef8f531"
+        }
+      },
+      "taken": "2026-11-29"
+    },
+    "analyze": {
+      "tier": "quick",
+      "exit": 0,
+      "counts": {
+        "tracks": 3665,
+        "beat_grids": 3655,
+        "tracks_with_phrases": 3646,
+        "phrases": 76118,
+        "unknown_labels": 0,
+        "variable_tempo": 2,
+        "mood_high": 2314,
+        "mood_mid": 1251,
+        "mood_low": 81
+      },
+      "reports": {
+        "win32": {
+          "analysis.csv": "8c690a30c11572f1ea3c031a2aa029fb7898c364380c98261de58978368cf759",
+          "phrases.csv": "d7bbbf946a9a9babb33558ab5f8a5d4abdf8c920f6311d13614b57c25b9a4021",
+          "analysis.json": "ef56607905865dc385b8c7392ed2973392762af21afa27546670a0f08f1450c2"
+        }
+      },
+      "taken": "2026-11-29"
+    },
+    "rekordbox --export-csv": {
+      "tier": "quick",
+      "exit": 0,
+      "counts": {
+        "tracks": 3803
+      },
+      "reports": {
+        "win32": {
+          "tracks.csv": "7df56b4d8652fe68d1fda0d9cbff3e5b638f4d52751f7ba85661663a595d4c94"
+        }
+      },
+      "taken": "2026-11-29"
+    },
+    "playlist-diff self-playlist": {
+      "tier": "quick",
+      "exit": 0,
+      "counts": {
+        "owned": 3619,
+        "maybe": 7,
+        "missing": 1,
+        "mismatch": 1
+      },
+      "reports": {
+        "win32": {
+          "missing": "71b8b992cd5f041afc18f7c59500ba2cfecb4610632b782663a97e4db5093258",
+          "matched": "72629f7da346b77568716ad8ed5d6c75c58ad50e26f9c2e3356fbe5c54f1ac57"
+        }
+      },
+      "taken": "2026-11-29"
+    },
+    "quality --limit 40": {
+      "tier": "quick",
+      "exit": 0,
+      "counts": {
+        "measured": 40,
+        "flagged": 10,
+        "flag clipping": 7,
+        "flag transcode?": 3
+      },
+      "reports": {
+        "win32": {
+          "report": "774c999ff5c3700795c99e325e65b11c55b0f6950b48a5b8ce346e5e881c6fb0"
+        }
+      },
+      "taken": "2026-11-29"
+    },
+    "playlist-diff synthetic": {
+      "tier": "quick",
+      "exit": 0,
+      "counts": {
+        "owned": 22,
+        "maybe": 11,
+        "missing": 10,
+        "mismatch": 5
+      },
+      "reports": {
+        "win32": {
+          "missing": "5b0016cd93487f5f1c7e8fc3c20ab8fc23b14f6a78a6f1db961ea958acfd8674",
+          "matched": "0eca954451d1a9247fcd15955dc3422ed97cb2276a9f65d1576386258f0c1382"
+        }
+      },
+      "taken": "2026-11-29"
+    }
+  }
+}
