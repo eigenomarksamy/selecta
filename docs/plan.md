@@ -104,8 +104,9 @@ rbxport integration, genre enrichment and `selecta dig`. They are designed in
 the README's [Ideas](../README.md#ideas--not-implemented) section, and none has
 any code yet. Setcraft, a part of the page for composing DJ sets, is planned in
 [the SET lane](#the-set-lane-setcraft). Its area, model and a set's properties
-exist since [SET1](#set1), and a library from a Rekordbox XML since
-[SET2](#set2), at `#/sets`, out of the sidebar until its first version is
+exist since [SET1](#set1), a library from a Rekordbox XML since
+[SET2](#set2), and its own format with the tab's autosave since
+[SET5](#set5), at `#/sets`, out of the sidebar until its first version is
 complete.
 
 ## Rules every phase keeps
@@ -1297,7 +1298,7 @@ and archives of sets, and public share links are not planned at all.
 - **Needs:** [SET3](#set3), and [SET2](#set2) for setcraft to open its file.
 
 <a id="set5"></a>
-### SET5 · Setcraft's own format, and the tab's autosave · m
+### SET5 · Setcraft's own format, and the tab's autosave · *done*
 
 - **Change:** a set exported as `<name>.setcraft.json` keeps everything that
   can be edited: its properties and artwork (as base64), each track's
@@ -1320,6 +1321,29 @@ and archives of sets, and public share links are not planned at all.
   again starts empty. A file with a newer format version is refused with its
   message. Tests cover the round trip, the upgrade and the matching order.
 - **Needs:** [SET1](#set1). [D6](#open-decisions) is decided.
+- **Result:** `frontend/src/setcraft/`: `setcraftFile.ts` (the format, its
+  upgrades and the import), `autosave.ts` with `store.ts` (the tab's save),
+  `download.ts`, `SaveNotice.tsx`, and `library.ts`'s matching made one
+  `matchRefs`, with artist, title and length as an import's third step (case
+  and spacing ignored, lengths within a second). A set is written as the model
+  holds it, so a field a later ticket adds is kept unnamed. The autosave keeps
+  the library too, so a reload keeps it, and when the session is too large it
+  leaves out the artwork, then the library, and the page says which. Two
+  choices the ticket left open: "several sets at once" is *export all*, one
+  `<n> sets.setcraft.json`, beside each set's own export, and a track that
+  matches more than one library track by artist, title and length is listed,
+  not guessed. `npm test` runs 47 tests, 13 of them new: the round trip with a
+  set that fills every field the model has (slots, candidates, phases,
+  versions and settings included, which no page edits yet), the upgrade, the
+  refusals, the matching order and the autosave's fallbacks. Checked with
+  Chrome in `selecta web` and in the browser build under `wrangler dev`: a set
+  with every property the page has and three tracks exports, imports into a
+  fresh tab against the collection XML (3 of 3 by id) and exports again
+  byte-identical (12,277 bytes); a reload right after an edit keeps everything;
+  a new tab starts empty; a version 2 file is refused; an import against a
+  library lacking one track lists it; and a 6.75 MB artwork makes the save
+  leave it out, which the page says. No console error, and the CSP is unchanged
+  ([log](#log)).
 
 <a id="set6"></a>
 ### SET6 · The sequence and the pool · m
@@ -1699,6 +1723,12 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-30 · SET5** · Done: setcraft's own format, `<name>.setcraft.json`,
+  version 1, with export, import, upgrade and refusal of a newer version, and
+  the tab's autosave in the same format, so a reload keeps the session and
+  closing the tab ends it. An import matches by id, path, then artist, title
+  and length, and lists what it cannot. 47 tests in `npm test`. Checked in both
+  builds with Chrome, the browser build under the deployed headers.
 - **2026-11-30 · SET3** · Done. `rekordbox`'s four-tier source resolution is
   `core/rekordbox_tracks.py`, so SET4's `selecta library` can read through it
   without importing a sibling, and it reports through a `log` callable that

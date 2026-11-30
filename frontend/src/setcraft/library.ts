@@ -149,16 +149,29 @@ export function samePathKey(path: string): string {
 export interface Lookup {
   byId: Map<string, LibraryTrack>;
   byPath: Map<string, LibraryTrack>;
+  /** Tracks by artist and title as `textKey` folds them, for an import's last resort. */
+  byText: Map<string, LibraryTrack[]>;
+}
+
+/** Artist and title as an import compares them: Unicode's composed form, no case, one space. */
+export function textKey(artist: string, title: string): string {
+  const one = (t: string) => t.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  return `${one(artist)}\u0000${one(title)}`;
 }
 
 export function lookup(library: Library | null): Lookup {
   const byId = new Map<string, LibraryTrack>();
   const byPath = new Map<string, LibraryTrack>();
+  const byText = new Map<string, LibraryTrack[]>();
   for (const track of library?.tracks ?? []) {
     if (!byId.has(track.id)) byId.set(track.id, track);
     if (track.path !== undefined && !byPath.has(samePathKey(track.path))) byPath.set(samePathKey(track.path), track);
+    if (track.artist !== undefined && track.title !== undefined) {
+      const key = textKey(track.artist, track.title);
+      byText.set(key, [...(byText.get(key) ?? []), track]);
+    }
   }
-  return { byId, byPath };
+  return { byId, byPath, byText };
 }
 
 /** Whether a set's track is in the library: what a set shows a flag for when it is not. */
@@ -166,51 +179,95 @@ export function inLibrary(ref: TrackRef, found: Lookup): boolean {
   return found.byId.has(ref.libraryId);
 }
 
-export interface Relinked {
-  session: Session;
-  /** Set tracks found again by id. */
+/** How far apart two lengths may be and still be one track's: Rekordbox keeps whole seconds, other sources fractions. */
+export const LENGTH_TOLERANCE_SECONDS = 1;
+
+export interface RelinkCounts {
+  /** Set tracks found by id. */
   byId: number;
-  /** Set tracks whose id the new library lacks, found by their path and now under its id. */
+  /** Set tracks whose id the library lacks, found by their path and now under its id. */
   byPath: number;
-  /** Set tracks the new library lacks: kept, shown from their copy, and flagged. */
+  /** Set tracks found by artist, title and length (an import only), and now under the track's id. */
+  byMeta: number;
+  /** Set tracks the library lacks: kept, shown from their copy, and flagged. */
   missing: number;
 }
 
-/**
- * A library in place of the session's, keeping every set. Each set's tracks
- * are matched again by id, then by path. One the new library lacks stays in
- * its set as it was. A copy is never refreshed from the new library: it is
- * what the track was when it was added.
- */
-export function loadLibrary(session: Session, library: Library): Relinked {
-  const found = lookup(library);
-  const counts = { byId: 0, byPath: 0, missing: 0 };
+/** A set track nothing matched, as an import lists it. */
+export interface Unmatched {
+  setId: string;
+  copy: TrackCopy;
+  reason: "no library" | "not in the library" | "more than one match";
+}
 
-  const relink = (ref: TrackRef): TrackRef => {
+/**
+ * Sets with each track matched against a library: by id, then by path, then,
+ * with `byMeta`, by artist, title and length. A matched track takes the
+ * library's id; its copy is never refreshed, since it is what the track was
+ * when it was added. One that matches nothing, or more than one track by
+ * artist, title and length, keeps its id and is listed, not guessed. A slot's
+ * chosen track follows its candidate.
+ */
+export function matchRefs(
+  sets: SetcraftSet[],
+  found: Lookup,
+  { byMeta = false, hasLibrary = true }: { byMeta?: boolean; hasLibrary?: boolean } = {},
+): RelinkCounts & { sets: SetcraftSet[]; unmatched: Unmatched[] } {
+  const counts: RelinkCounts = { byId: 0, byPath: 0, byMeta: 0, missing: 0 };
+  const unmatched: Unmatched[] = [];
+
+  const relink = (setId: string, ref: TrackRef): TrackRef => {
     if (found.byId.has(ref.libraryId)) {
       counts.byId++;
       return ref;
     }
-    const match = ref.copy.path === undefined ? undefined : found.byPath.get(samePathKey(ref.copy.path));
-    if (match) {
+    const byPath = ref.copy.path === undefined ? undefined : found.byPath.get(samePathKey(ref.copy.path));
+    if (byPath) {
       counts.byPath++;
-      return { ...ref, libraryId: match.id };
+      return { ...ref, libraryId: byPath.id };
+    }
+    let reason: Unmatched["reason"] = hasLibrary ? "not in the library" : "no library";
+    const { artist, title, seconds } = ref.copy;
+    if (byMeta && artist !== undefined && title !== undefined && seconds !== undefined) {
+      const same = (found.byText.get(textKey(artist, title)) ?? []).filter(
+        (t) => t.seconds !== undefined && Math.abs(t.seconds - seconds) <= LENGTH_TOLERANCE_SECONDS,
+      );
+      if (same.length === 1) {
+        counts.byMeta++;
+        return { ...ref, libraryId: same[0].id };
+      }
+      if (same.length > 1) reason = "more than one match";
     }
     counts.missing++;
+    unmatched.push({ setId, copy: ref.copy, reason });
     return ref;
   };
 
-  const sets = session.sets.map((set): SetcraftSet => ({
+  const out = sets.map((set): SetcraftSet => ({
     ...set,
-    pool: set.pool.map(relink),
+    pool: set.pool.map((ref) => relink(set.id, ref)),
     slots: set.slots.map((slot) => {
-      const candidates = slot.candidates.map((c) => ({ before: c.libraryId, after: relink(c) }));
+      const candidates = slot.candidates.map((c) => ({ before: c.libraryId, after: relink(set.id, c) }));
       const chosen = candidates.find((c) => c.before === slot.chosen)?.after.libraryId ?? slot.chosen;
       const next = { ...slot, candidates: candidates.map((c) => c.after) };
       if (chosen !== undefined) next.chosen = chosen;
       return next;
     }),
   }));
+  return { sets: out, unmatched, ...counts };
+}
+
+export interface Relinked extends RelinkCounts {
+  session: Session;
+}
+
+/**
+ * A library in place of the session's, keeping every set. Each set's tracks
+ * are matched again by id, then by path. One the new library lacks stays in
+ * its set as it was, flagged.
+ */
+export function loadLibrary(session: Session, library: Library): Relinked {
+  const { sets, unmatched: _unmatched, ...counts } = matchRefs(session.sets, lookup(library));
   return { session: { ...session, library, sets }, ...counts };
 }
 

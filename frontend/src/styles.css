@@ -1188,3 +1188,30 @@ select.as-is {
 .pool-table tr.missing td {
   background: var(--bad-soft);
 }
+/* Setcraft's own format (SET5): a file picker that looks and focuses like a
+   button, and what an import matched. */
+.file-button {
+  position: relative;
+  overflow: hidden;
+}
+/* The input covers its label, invisible, so a click and the keyboard both reach it. */
+.file-button input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-button:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.import-result {
+  flex-basis: 100%;
+}
+.import-result p,
+.save-notice p {
+  margin: 0.25rem 0;
+}
+.unmatched-list {
+  margin: 0.25rem 0 0;
+}

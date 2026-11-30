@@ -24,6 +24,7 @@ import {
 } from "./library.ts";
 import { displayName, updateSet, type Library, type LibraryTrack, type Session } from "./model.ts";
 import { parseRekordboxXml } from "./rekordboxXml.ts";
+import { SaveNotice } from "./SaveNotice.tsx";
 import { updateSession, useSession } from "./store.ts";
 
 const PAGE = 100;
@@ -47,6 +48,7 @@ export function LibraryPage() {
           nothing in the file or the library changes.
         </p>
       </header>
+      <SaveNotice />
       <LoadLibrary session={session} onLoaded={setLoaded} />
       {loaded && <LoadedNotice result={loaded} />}
       {library ? <LibraryTable key={library.name + library.tracks.length} library={library} session={session} /> : (

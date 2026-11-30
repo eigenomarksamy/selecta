@@ -18,6 +18,7 @@ import { href, navigate } from "../router";
 import { Artwork } from "./Artwork.tsx";
 import { readArtwork } from "./artwork.ts";
 import { formatLength, parseLength } from "./duration.ts";
+import { downloadText } from "./download.ts";
 import { Flags, LibraryPage, LoadedNotice, LoadLibrary } from "./LibraryPage.tsx";
 import { FLAG_REASONS, inLibrary, lookup, removeFromPool, summarize, trackFlags, type Relinked } from "./library.ts";
 import {
@@ -39,6 +40,8 @@ import {
   type SetcraftSet,
   type SetProperties,
 } from "./model.ts";
+import { exportName, exportSets, importSets, parse, type Imported } from "./setcraftFile.ts";
+import { SaveNotice } from "./SaveNotice.tsx";
 import { updateSession, useSession } from "./store.ts";
 
 export function SetsPage({ setId }: { setId?: string }) {
@@ -54,7 +57,7 @@ export function SetsPage({ setId }: { setId?: string }) {
           <a href={href("/sets")}>sets</a>
         </div>
         <Empty>
-          This set is not in this tab. Sets last as long as the tab that made them.
+          This set is not in this tab. Sets are kept by the tab that made them, until it closes.
         </Empty>
       </div>
     );
@@ -76,14 +79,21 @@ function SetList({ session }: { session: Session }) {
       <header className="page-head">
         <h1>Sets</h1>
         <p>Compose, check and document DJ sets. Each set keeps its own properties; nothing here changes a file.</p>
-        <p className="muted">Sets last as long as this tab.</p>
+        <p className="muted">
+          This tab keeps your sets, a reload included, and forgets them when it closes. Export them to keep them.
+        </p>
       </header>
+      <SaveNotice />
       <LibraryCard session={session} />
       <h2>Sets</h2>
       <div className="toolbar">
         <button className="primary" onClick={createSet}>
           New set
         </button>
+        <button disabled={sets.length === 0} onClick={() => downloadText(exportSets(sets), exportName(sets))}>
+          {sets.length > 1 ? `Export all ${sets.length} sets` : "Export"}
+        </button>
+        <ImportSets session={session} />
       </div>
       {sets.length === 0 ? (
         <Empty>No sets yet.</Empty>
@@ -93,6 +103,89 @@ function SetList({ session }: { session: Session }) {
             <SetCard key={set.id} set={set} />
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Sets from a setcraft file, added beside the tab's, with what matched the library and what did not. */
+function ImportSets({ session }: { session: Session }) {
+  const [result, setResult] = useState<{ name: string; imported: Imported } | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  return (
+    <>
+      <label className="button file-button">
+        Import…
+        <input
+          type="file"
+          accept=".json,application/json"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (!file) return;
+            try {
+              const parsed = parse(await file.text(), file.name);
+              let imported: Imported | undefined;
+              updateSession((s) => (imported = importSets(s, parsed)).session);
+              setResult(imported ? { name: file.name, imported } : null);
+              setError(null);
+            } catch (err) {
+              setResult(null);
+              setError(err);
+            }
+          }}
+        />
+      </label>
+      {(result || error !== null) && (
+        <div className="import-result">
+          <ErrorBox error={error} />
+          {result && <ImportNotice name={result.name} imported={result.imported} session={session} />}
+        </div>
+      )}
+    </>
+  );
+}
+
+function ImportNotice({ name, imported, session }: { name: string; imported: Imported; session: Session }) {
+  const { byId, byPath, byMeta, missing, unmatched, renamedIds, sets } = imported;
+  const total = byId + byPath + byMeta + missing;
+  const setName = (id: string) => {
+    const set = session.sets.find((s) => s.id === id) ?? sets.find((s) => s.id === id);
+    return set ? displayName(set) : id;
+  };
+  const ways = [
+    byId && `${byId.toLocaleString()} by id`,
+    byPath && `${byPath.toLocaleString()} by path`,
+    byMeta && `${byMeta.toLocaleString()} by artist, title and length`,
+  ].filter(Boolean);
+  return (
+    <div className={missing ? "warn-box" : "notice"}>
+      <p>
+        Imported {plural(sets.length, "set")} from <span className="as-is">{name}</span>.
+        {total > 0 && ` Of their ${plural(total, "track")}, ${(total - missing).toLocaleString()} matched the library`}
+        {ways.length > 0 && ` (${ways.join(", ")})`}
+        {total > 0 && "."}
+        {renamedIds > 0 && ` ${plural(renamedIds, "set was", "sets were")} already in this tab, so the imported copy has a new id.`}
+      </p>
+      {unmatched.length > 0 && (
+        <>
+          <p>
+            {unmatched.length === 1
+              ? "1 track did not match, and stays in its set, shown as the file has it and flagged:"
+              : `${unmatched.length.toLocaleString()} tracks did not match, and stay in their sets, shown as the file has them and flagged:`}
+          </p>
+          <ul className="plain-list small unmatched-list">
+            {unmatched.map((u, i) => (
+              <li key={i}>
+                <span className="as-is">{setName(u.setId)}</span>:{" "}
+                <span className="as-is">
+                  {[u.copy.artist, u.copy.title].filter(Boolean).join(" – ") || u.copy.path || "a track with no title"}
+                </span>{" "}
+                <span className="muted">({u.reason})</span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
@@ -171,6 +264,7 @@ function SetEditor({ set, library }: { set: SetcraftSet; library: Library | null
       <div className="crumbs">
         <a href={href("/sets")}>sets</a>
       </div>
+      <SaveNotice />
       <header className="page-head set-head">
         {p.artwork && <Artwork src={p.artwork} size={96} label={`artwork of ${displayName(set)}`} />}
         <div>
@@ -189,6 +283,7 @@ function SetEditor({ set, library }: { set: SetcraftSet; library: Library | null
             >
               Duplicate
             </button>
+            <button onClick={() => downloadText(exportSets([set]), exportName([set]))}>Export</button>
             <button
               className="danger"
               onClick={() => {

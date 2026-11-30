@@ -1166,8 +1166,30 @@ deploys, so each ticket ships as it is done, and the last of them adds the entry
   copy of its metadata, so it reads the same against another library. A cleared
   property is absent, never an empty string.
 - **The session lives in `store.ts`**, outside React, so leaving `#/sets` and
-  coming back keeps it. Until SET5 it lasts as long as the page: a reload ends
-  it.
+  coming back keeps it, and **the tab's sessionStorage keeps it across a
+  reload** (SET5, `autosave.ts`): saved at most once a second, and once more on
+  `pagehide`, since a reload right after an edit comes before the timer, and
+  restored when the page loads. Closing the tab ends it (D6). Setcraft never
+  uses localStorage, nor `format.ts`'s `store`, which is localStorage. The save
+  is the whole session, library included, compact, under
+  `selecta.setcraft.session`. sessionStorage holds about 5 MB and artwork is a
+  data URL, so when the session does not fit, the save leaves out the artwork,
+  then the library, and `SaveNotice.tsx` says what a reload would lose; when
+  nothing fits it removes the older save rather than let it come back.
+- **Setcraft's own format** (`setcraftFile.ts`) is `{ "format": "setcraft",
+  "version": 1, "sets": [...] }`, the sets exactly as the model holds them, so a
+  field a later ticket adds is kept without the format naming it: add it as an
+  optional field and the version stays 1. Only a change that cannot be optional
+  bumps `FORMAT_VERSION`, with an entry in `UPGRADES` from the old version, so
+  an older file still imports; a newer one is refused with a message. An
+  exported file holds no library, and nothing in it is stamped with the time,
+  so export, import and export again is byte-identical. One set exports as
+  `<name>.setcraft.json`, all of them as one `<n> sets.setcraft.json`. An import
+  matches each track by id, then path, then artist, title and length
+  (`library.ts`'s `matchRefs`: case and spacing ignored, lengths within a
+  second), and lists what matches nothing or more than one track, kept and
+  flagged for SET13 to resolve. A set whose id the tab has gets a new one.
+  Exports download through a blob URL (`download.ts`), so the CSP is unchanged.
 - **Logic stays apart from the page**: every rule and format is a plain `.ts`
   module with a `*.test.ts` beside it, and `npm test` runs them with
   `node --test`. Node 24 strips the types itself, so there is no test dependency,
@@ -1215,6 +1237,17 @@ deploys, so each ticket ships as it is done, and the last of them adds the entry
   could hold a track to check against a reload): select them in the library
   and add them, and remove one from the set's page. SET6 places them in the
   set's order.
+
+**Verified** (SET5, 2026-11-30) with Chrome through `playwright-core`, in
+`selecta web` and in the browser build under `wrangler dev`: a set with every
+property the page has, artwork included, and three tracks in its pool exports
+(12,277 bytes), imports into a fresh tab against the same collection XML with
+3 of 3 tracks matched by id, and exports again byte-identical. A reload right
+after an edit keeps the edit, the pool, the artwork and the library; a new tab
+starts empty; a version 2 file is refused with its message; an import against
+a library lacking one track lists it; and a 6.75 MB artwork makes the save
+leave the artwork out, says so, and a reload keeps the set and library without
+it. No console error. 47 tests in `npm test`.
 
 **Verified** (SET2, 2026-11-30) with Chrome through `playwright-core`, in
 `selecta web` and in the browser build under `wrangler dev`: the developer's
