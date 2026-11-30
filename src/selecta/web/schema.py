@@ -39,6 +39,8 @@ PATH_HINTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "usb_path": ("dir", ()),
     "output_dir": ("dir", ()),
     "db_path": ("file", (".db",)),
+    # `library`'s: a folder or a USB. Its --db-path picks a master.db.
+    "source": ("dir", ()),
     "fpcalc_path": ("file", ()),
     # A Spotify link or a CSV export; the box takes either, Browse finds the CSV.
     "playlist": ("file", (".csv",)),

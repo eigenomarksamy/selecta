@@ -79,7 +79,7 @@ from selecta.web import reports, schema
 
 #: The commands offered in the browser. See the module docstring for the rest.
 ONLINE_COMMANDS = ("catalog", "duplicates", "rekordbox", "analyze", "quality",
-                   "playlist-diff", "playlist-export")
+                   "playlist-diff", "playlist-export", "library")
 
 #: Pyodide packages a command needs beyond the boot set, loaded by the worker
 #: before its first run, transitive dependencies included. `build_browser.py`
@@ -89,6 +89,8 @@ COMMAND_PACKAGES = {
     # reads Rekordbox's claims from a picked master.db the same way.
     "rekordbox": ("sqlalchemy", "python-dateutil", "pycryptodome"),
     "quality": ("sqlalchemy", "python-dateutil", "pycryptodome"),
+    # A library from a picked master.db, as `rekordbox` reads one.
+    "library": ("sqlalchemy", "python-dateutil", "pycryptodome"),
 }
 
 #: The WebAssembly programs a command runs (`wasm/build.sh`), loaded with it.

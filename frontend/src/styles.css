@@ -1154,6 +1154,20 @@ select.as-is {
 .load-library {
   max-width: 900px;
   margin-bottom: 1rem;
+  /* A report's long name would otherwise widen the column past a phone's screen. */
+  grid-template-columns: minmax(0, 1fr);
+}
+.library-reports {
+  margin: 0;
+}
+.library-reports label.inline {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.library-reports select {
+  min-width: 0;
+  max-width: 100%;
 }
 .range {
   display: inline-flex;

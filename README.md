@@ -15,6 +15,7 @@ features that share a small common core:
 
  playlist-diff          —  which tracks of a Spotify playlist a folder is missing
  playlist-export        —  a Spotify playlist to CSV
+ library                —  a library for setcraft, from master.db, a USB or a folder
 
  selecta web            —  all of the above in a browser, on this machine only
  selecta.eigenomar.com  —  every command in any browser, with no file uploaded
@@ -94,6 +95,11 @@ feature as a whole; the rows under it are its parts.
 | | Columns | URI, title, artists, album, album artists, release date, disc/track number, duration, explicit, ISRC, added by/at, playlist name | — | done |
 | | Excel-safe | UTF-8 with a byte-order mark, so accented names open correctly | — | done |
 | | Round trip | The file reads straight back into `playlist-diff`, playlist name included | — | done |
+| `library` | *(the command)* | Reads a library for setcraft, the part of the page for composing DJ sets (in progress, at `#/sets`): every track with its title, artist, BPM, key, length and path. **Read-only** | A folder, a USB, a `master.db` or an `export.pdb`; else the local install's `master.db` | done |
+| | From `master.db` | Every track the database names a file for, with its analysed BPM and key; streaming entries skipped, as `rekordbox` skips them | The file, or `--db-path` | done — the same tracks as `rekordbox --export-csv` on the same file, and the same ids as Rekordbox's collection XML |
+| | From a USB | Its `export.pdb`'s analysis, and the tags of files it has no row for | The USB's root | done — the same tracks as `rekordbox --export-csv` on its `export.pdb`, artists left blank rather than "Unknown" |
+| | From a folder | Every audio file's tags, a file whose length cannot be read kept with the length blank | The folder | done |
+| | Report | `library_<name>.json`, which setcraft opens from the page's report list or from disk | `out/library/` | done — byte-identical natively and in a browser tab once paths are mapped |
 | `web` | *(the command)* | A local web interface over every command above. Not a feature itself: it runs the others and reads their reports | `--port`, `--no-browser` | done — needs the page built once with Node (`frontend/`) |
 | | Forms | One per command, generated from its own `--help` definition, so a new flag appears with no web change | — | done |
 | | Jobs | Each run a subprocess: live log, progress where the command prints `N/M`, cancel that behaves like Ctrl-C | — | done — in memory, gone on restart; the reports stay |
@@ -113,7 +119,7 @@ feature as a whole; the rows under it are its parts.
 ## Install
 
 ```ps1
-pip install -e .              # base: catalog, duplicates, playlist-diff/-export
+pip install -e .              # base: catalog, duplicates, playlist-diff/-export, library
 pip install -e ".[all]"       # everything
 pip install -e ".[rekordbox]" # + Rekordbox reading and fingerprinting
 pip install -e ".[analyze]"   # + beat grids and phrases off a Pioneer USB
@@ -157,6 +163,7 @@ that produced it:
   quality/     quality_<folder>.csv
   playlist-diff/  missing_<playlist>.csv, matched_<playlist>.csv
   playlist-export/  <playlist>.csv
+  library/     library_<name>.json
 ./tmp/         scratch, created and removed within a single run
 ```
 
@@ -741,6 +748,49 @@ used as given). Columns, with Exportify's names:
 
 ---
 
+## `selecta library`
+
+Reads a library for setcraft, the part of the page for composing DJ sets: every
+track with its title, artist, BPM, key, length and path. Setcraft reads a
+Rekordbox collection XML itself; this command reads what the page cannot.
+
+```ps1
+selecta library                                   # the local Rekordbox library's master.db
+selecta library D:/                               # a USB: its PIONEER/rekordbox/export.pdb
+selecta library "F:\Songs"                        # a folder: every audio file's tags
+selecta library --db-path "D:\backup\master.db"  # a master.db, or an export.pdb
+```
+
+The source is one thing, and a run reads it or fails: a `master.db` that cannot
+be opened is an error, not a quiet fall back to another library as in
+`rekordbox`. A folder with `PIONEER/rekordbox/export.pdb` at its root is a USB;
+any other folder, a folder inside a USB included, is read from its tags.
+**Read-only**: the database, the USB and the files are read and never written.
+A `master.db` needs the `rekordbox` extra; a USB and a folder need nothing more.
+
+The report is `out/library/library_<name>.json`, named after the folder, the
+USB or the database file (`library_master.json`). It holds its format's name
+and version, the source, and one entry per track: `id`, `title`, `artist`,
+`file_path`, `bpm`, `key` and `duration_seconds`, as the source wrote them. A
+field the source lacks is blank, and setcraft flags the track for it. The ids
+are the database's own, Rekordbox's collection XML uses the same ones, and a
+file read from its tags is named by its path, so a set finds its tracks again
+when the library is read anew. Nothing in it is stamped with the time.
+
+Measured (native; the browser tab's report is byte-identical once
+`C:\…\<folder>\` is mapped to `/music/<folder>/`):
+
+| Source | Tracks | Blank | Time |
+| --- | --- | --- | --- |
+| The local `master.db` | 3,795 | 5 artists, 10 BPMs | 3 s natively, 7 s in a tab |
+| The reference USB | 3,664 (3,586 from `export.pdb`, 78 from tags) | 25 artists, 1 title, 47 BPMs | 2 s, 2 s |
+| Its `Contents` folder | 3,664 | 33 artists, 20 titles, 1,850 BPMs, 8 keys | 10 s, 23–25 s |
+
+In the browser build, pick the folder or the USB, or pick a `master.db` for
+`--db-path`.
+
+---
+
 ## `selecta web`
 
 Every command in a browser: a form for each, its output live while it runs, and
@@ -944,6 +994,7 @@ src/selecta/
     fpcalc_fetch.py   borrows an fpcalc for one run when none is installed
     anlz.py           Rekordbox ANLZ reader — beat grids and phrase structure
     rekordbox_db.py   opening a master.db and reading its rows, for any feature
+    rekordbox_tracks.py  a Rekordbox library as Tracks, from master.db, export.pdb or tags
     playlist.py       playlist model + its CSV format, read and write
     spotify.py        Spotify login (PKCE) and playlist reading
     report.py         CSV/JSON/sidecar writers — how a file is written
@@ -956,6 +1007,7 @@ src/selecta/
     quality/          selecta quality
     playlist_diff/    selecta playlist-diff
     playlist_export/  selecta playlist-export
+    library/          selecta library
   browser.py          the browser build's Python — a third front end, beside cli.py
   web/                selecta web — a front end beside cli.py, not a feature
     schema.py         the argparse tree as forms, and form values back to argv

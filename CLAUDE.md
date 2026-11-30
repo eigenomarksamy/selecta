@@ -3,7 +3,7 @@
 # selecta: Claude instructions
 
 selecta is a personal music-library toolchain for a DJ workflow: one command,
-seven isolated features over a shared core, and three front ends that run
+eight isolated features over a shared core, and three front ends that run
 them: the CLI, a local web page (`selecta web`) and a browser build. The browser
 build is static files on Cloudflare Workers at selecta.eigenomar.com, deployed
 on every push to `main`.
@@ -14,6 +14,7 @@ selecta catalog  selecta duplicates  selecta rekordbox  selecta analyze  selecta
         \_______________________ selecta.core __________________________________/
                                   /           \
               selecta playlist-diff           selecta playlist-export
+                         selecta library (a library for setcraft)
 
 selecta web — a front end over all of the above, beside cli.py (selecta.web)
 browser     — every command in a browser tab via Pyodide, at selecta.eigenomar.com
@@ -36,6 +37,8 @@ selecta quality D:/ --limit 50           # a USB; sample before the ~1 h full ru
 selecta playlist-diff "<spotify playlist link>" "F:\Songs"   # needs $SELECTA_SPOTIFY_CLIENT_ID
 selecta playlist-diff "D:\export.csv" "F:\Songs"             # CSV export: no account needed
 selecta playlist-export "<spotify playlist link>"            # -> out/playlist-export/<name>.csv
+selecta library                          # the local master.db -> out/library/library_master.json
+selecta library D:/                      # a USB's export.pdb; a folder is read from its tags
 
 cd frontend; npm install; npm run build   # builds the page into src/selecta/web/static/
 cd frontend; npm test                     # setcraft's logic, node --test, no dependency
@@ -187,6 +190,7 @@ extend. What the existing structure already decides for them:
 | `src/selecta/features/quality/` | `selecta quality`: audio measured (bitrate, transcode cutoff, loudness, peaks, clipping) beside what tags and Rekordbox claim |
 | `src/selecta/features/playlist_diff/` | `selecta playlist-diff`: Spotify playlist tracks a folder does not have |
 | `src/selecta/features/playlist_export/` | `selecta playlist-export`: a Spotify playlist to CSV |
+| `src/selecta/features/library/` | `selecta library`: a library for setcraft from `master.db`, `export.pdb` or a folder |
 | `src/selecta/web/` | `selecta web`: local web UI. **A front end like `cli.py`, not a feature**; imports no feature. Stdlib only |
 | `src/selecta/web/static/` | The built page. Gitignored, written by `npm run build` in `frontend/` |
 | `frontend/` | The page's source: React 19, TypeScript 7, Vite 8. `package-lock.json` is committed, `node_modules/` is not |
@@ -247,12 +251,20 @@ those flags can be typed after the subcommand: pass it straight through to
   fall back on and errs toward keeping distinct releases distinct). They are in
   one file so the divergence is visible. Do not "unify" them without being
   asked.
-- `tags.py`: five readers, each best-effort, so an unreadable tag never aborts
+- `tags.py`: six readers, each best-effort, so an unreadable tag never aborts
   a run.
   - `read_basic_tags`: eyed3, title and artist, reports errors. mp3 only.
   - `tracks_from_files`: mutagen, a full `Track` with BPM, key and duration.
     Batch-shaped, and it *drops* files whose duration it cannot read: right for
     the duplicate prefilter, wrong for a caller that needs a name on every row.
+  - `library_tracks_from_files`: the same read, through the same per-file
+    `_read_file_tags`, for `selecta library`. It keeps every file, the length
+    blank where it cannot be read, leaves an absent title or artist `""`
+    rather than "Unknown", so setcraft flags it, and names each track by its
+    path. **Not sequential ids**, which `tracks_from_files` gives from
+    `start_idx`: they move when a file is added, and beside `export.pdb`'s row
+    ids they repeat them (64 ids on the reference USB are used twice), and
+    setcraft finds a set's tracks by id first.
   - `read_title_artist_raw`: mutagen, two fields for one file, None for an
     absent field plus an error string for an unreadable file. It exists for
     `catalog --missing-metadata`, which cannot use "Unknown": a track tagged
@@ -328,7 +340,10 @@ those flags can be typed after the subcommand: pass it straight through to
   mean nothing in a tab. Opening the database is `rekordbox_db.py`'s; what a
   row becomes (a `Track`) is decided here. It was `features/rekordbox/reader.py`
   until SET3 moved it, unchanged, so `selecta library` (SET4) and the library
-  manager can read through it. Like the rest of `core` it prints nothing
+  manager can read through it. **`load_master_db` and `load_export_pdb` are
+  tiers 1 and 3 alone**, for `selecta library`, whose source must not quietly
+  become another library; `load_export_pdb` takes the reader for the files
+  without a row (`read_files`), `tracks_from_files` unless given. Like the rest of `core` it prints nothing
   itself: `load_tracks` reports each tier through `log`, and `rekordbox` passes
   `print`, whose lines the harness reads its counts from, so their text stays
   as it is.
@@ -486,6 +501,9 @@ those flags can be typed after the subcommand: pass it straight through to
   Every report is opened with `REPORT_ERRORS` (`backslashreplace`) through
   `open_report`, which `analyze` streams its CSVs through too. The catalog
   sidecar alone is `surrogatepass`; see [text encoding](#text-encoding).
+  `write_json` takes `newline="\n"` for a report that must have the same
+  bytes on every platform; only `selecta library`'s uses it, and the rest keep
+  text mode's CRLF on Windows, which their baselines hash.
   `write_duplicate_report` is the shared duplicate CSV and JSON writer, so a
   folder scan and a Rekordbox run emit the same shape and can be diffed.
 - `paths.py`: the counterpart to `report.py`: `report` decides *how* a file is
@@ -809,6 +827,56 @@ the round trip into `playlist-diff`. With a real client ID, checked by hand on
 2026-11-19: it and `playlist-diff` read a real playlist from the CLI, `selecta
 web` and the browser build, and an account not on the app's user list got the
 403 message (plan, V1).
+
+#### `library`
+
+`__init__.py` (parser), then `command.py`: resolve the one source, read it,
+write `out/library/library_<name>.json`. Setcraft's library from what the
+page cannot read itself (plan, SET4); the XML is read in the page (SET2).
+**Read-only**, like `rekordbox`.
+
+- **The source is one thing, and a run reads it or fails.** No source is the
+  local `master.db` (`rekordbox_db.local_db_path`); a file ending `.pdb` is an
+  `export.pdb`, any other file a `master.db`; a folder with
+  `PIONEER/rekordbox/export.pdb` at its root is a USB, read through its
+  `export.pdb`; any other folder, one inside a USB included, is read from its
+  tags. Hence `load_master_db` and `load_export_pdb`, never `load_tracks`,
+  whose tiers fall through to the local library when the given one fails, and
+  prefer the local analysis over a USB's own: natively that would make a
+  different library from a USB than a tab makes. Any read failure is exit 1
+  with its first line (SQLAlchemy's message for a file that is no database
+  holds the whole query); a missing source, or both of the two below, exit 2.
+- **`SOURCE` and `--db-path`.** A form field has one picker, a folder's or a
+  file's, so `SOURCE` gets the folder picker and `--db-path` the file one,
+  which a tab needs for a picked `master.db`. On the command line `SOURCE`
+  takes a file too.
+- **The report** (`FORMAT`, `FORMAT_VERSION`) is `{"format":
+  "selecta-library", "version": 1, "name", "source": {"kind", "path"},
+  "tracks": [...]}`, each track `Track`'s fields by `asdict`, in the source's
+  order. `name` is the folder's or USB's (a drive root's letter), or the
+  database file's stem. LF (`write_json`'s `newline`) and no time stamp, so
+  it is byte-identical natively and in a tab once paths are mapped. Setcraft's
+  reader is `selectaLibrary.ts`: a change here is a change there, and one that
+  cannot be optional bumps both versions.
+- **Ids.** A database row's own id: `master.db`'s `ID` is the collection
+  XML's `TrackID` (all 3,795 of the local library), so a set built from the XML
+  finds its tracks in a `master.db` library by id. A file read from its tags
+  is named by its path (`library_tracks_from_files`).
+
+**Measured baseline**, native, then the browser tab's time: the local
+`master.db` 3,795 tracks (8 streaming rows skipped), 5 without an artist and 10
+without a BPM, 3 s and 7 s; the reference USB 3,664 (3,586 from `export.pdb`,
+78 from tags), 25 without an artist, 1 without a title, 47 without a BPM, 2 s
+and 2 s; its `Contents` folder 3,664, 33 without an artist, 20 without a title,
+1,850 without a BPM and 8 without a key, 10 s and 23–25 s. Every count equals
+`rekordbox --export-csv`'s on the same `master.db` or `export.pdb`, and every
+row too, except the 15 USB tracks read from tags with no artist, which
+`rekordbox` writes as "Unknown". No library repeats an id. The tab's three
+reports are byte-identical to native once `C:\…\<folder>\` is
+`/music/<folder>/`, and a picked `master.db`'s once `source.path` is
+`/picked/master.db`. With no extras installed, `--help` works and a USB's
+library is byte-identical to one made with every extra; no source, and a
+`master.db`, say pyrekordbox is needed.
 
 ### `selecta web`
 
@@ -1210,7 +1278,15 @@ deploys, so each ticket ships as it is done, and the last of them adds the entry
 - **What the user wrote is shown `.as-is`**: names, styles, genres, a medium in
   their own words, notes. The page lowercases its own text; the user's keeps its
   case, and so does the library's.
-- **The library is a Rekordbox collection XML read in the tab** (SET2,
+- **The library is a Rekordbox collection XML read in the tab** (SET2, below),
+  **or a `selecta library` report** (SET4, `selectaLibrary.ts`). The loader
+  lists the reports (`api.reports()`, `library/library_*.json`) and opens one
+  through `api.raw`, so it works in both builds with nothing new in either
+  API, or reads a file picked from disk, told from an XML by its first
+  character. The report's fields are `Track`'s, read as the XML's are: a blank
+  string, a null or a 0 is absent. Another format, or a newer version, is
+  refused with a message. The library is named by its file.
+- **The XML** (SET2,
   `rekordboxXml.ts`), at `#/sets/library`. `DOMParser` parses it, and the walk
   over the elements takes anything with a tag name, attributes and children,
   because Node has no `DOMParser` and the tests drive the walk with plain
@@ -1250,6 +1326,14 @@ deploys, so each ticket ships as it is done, and the last of them adds the entry
   (`duration.ts`'s `parseTrackLength`, not `parseLength`, for which 6:52 is
   hours). A track played more than once is flagged "repeat of #n" from its
   second time on.
+
+**Verified** (SET4, 2026-11-30) with Chrome through `playwright-core`, in
+`selecta web` and in the browser build under `wrangler dev`: `library` run from
+its own form on the local `master.db` (picked, in the tab), the reference USB
+and its `Contents` folder, each report opened from the loader's list, and the
+native `master.db` one from a file picked from disk, with the counts and flags
+of `library` above and every key read; the loader at a phone's width without
+sideways scrolling, in light and dark. No console error. 62 tests in `npm test`.
 
 **Verified** (SET6, 2026-11-30) with Chrome through `playwright-core`, in
 `selecta web` and in the browser build under `wrangler dev`: a 30-track set

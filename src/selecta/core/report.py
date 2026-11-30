@@ -19,7 +19,7 @@ import csv
 import json
 import os
 from dataclasses import asdict
-from typing import IO, TYPE_CHECKING, Any, Iterable, Sequence
+from typing import IO, TYPE_CHECKING, Any, Iterable, Optional, Sequence
 
 if TYPE_CHECKING:
     from selecta.core.duplicates import DuplicateGroup
@@ -57,9 +57,15 @@ def write_csv(
             writer.writerow(row)
 
 
-def write_json(path: str, payload: Any) -> None:
-    """Write `payload` as indented UTF-8 JSON, leaving non-ASCII characters intact."""
-    with open(path, "w", encoding="utf-8", errors=REPORT_ERRORS) as f:
+def write_json(path: str, payload: Any, *, newline: Optional[str] = None) -> None:
+    """Write `payload` as indented UTF-8 JSON, leaving non-ASCII characters intact.
+
+    Lines end as the platform's text mode ends them unless `newline` says
+    otherwise: `"\\n"` writes the same bytes on Windows as on POSIX, which
+    `selecta library` wants, so a library made natively and one made in a
+    browser tab compare byte for byte once paths are mapped.
+    """
+    with open(path, "w", newline=newline, encoding="utf-8", errors=REPORT_ERRORS) as f:
         json.dump(payload, f, indent=2, ensure_ascii=False)
 
 

@@ -7,6 +7,8 @@ Several readers, because the callers need different things:
 - `tracks_from_files` (mutagen) returns full `Track` objects including BPM, key
   and duration, across ID3 and Vorbis containers. The Rekordbox feature uses it
   as its last-resort source when no database is readable.
+  `library_tracks_from_files` is the same read for `selecta library`, which
+  keeps every file and leaves what the tags lack blank.
 - `read_title_artist` (mutagen) returns two fields for one file, any format.
   `analyze` uses it to put a name on every row.
 - `read_title_artist_raw` is the same read without the "Unknown" substitution,
@@ -286,6 +288,76 @@ def _replaygain(tags) -> Optional[float]:
 TAG_PROGRESS_EVERY = 250
 
 
+@dataclass
+class _FileTags:
+    """What one file's tags gave, each field None where nothing was read."""
+
+    title: Optional[str] = None
+    artist: Optional[str] = None
+    bpm: Optional[float] = None
+    key: Optional[str] = None
+    duration: Optional[float] = None
+
+
+def _mutagen_file():
+    try:
+        from mutagen import File
+    except ImportError:
+        raise RuntimeError("mutagen is required for ID3 reading. Install with: pip install mutagen")
+    return File
+
+
+def _read_file_tags(File, filepath: str) -> Optional[_FileTags]:
+    """One file's title, artist, BPM, key and length; None when mutagen sees no audio in it.
+
+    Best-effort: a read that fails partway keeps what it had read by then.
+    """
+    read = _FileTags()
+    try:
+        audio = File(filepath)
+        if audio is None:
+            return None
+
+        if hasattr(audio, "info") and hasattr(audio.info, "length"):
+            read.duration = audio.info.length
+
+        # One lookup per field across every container's spelling of it — see `_tag`.
+        if hasattr(audio, "tags") and audio.tags:
+            tags = audio.tags
+
+            title = _tag(tags, "TIT2", "title", "\xa9nam") or None
+            if isinstance(title, bytes):
+                title = title.decode("utf-8", errors="replace")
+            read.title = title
+            artist = _tag(tags, "TPE1", "artist", "\xa9ART") or None
+            if isinstance(artist, bytes):
+                artist = artist.decode("utf-8", errors="replace")
+            read.artist = artist
+
+            bpm_tag = _tag(tags, "TBPM", "bpm", "tmpo")
+            if bpm_tag is not None:
+                try:
+                    bpm = float(str(bpm_tag))
+                except (ValueError, TypeError):
+                    bpm = None
+                # A "0" BPM tag is a placeholder, not a measurement. Leaving
+                # it as 0.0 would make `require_bpm` count the track as
+                # analyzed and then compare it against nothing.
+                read.bpm = bpm if bpm is not None and bpm > 0 else None
+
+            key_tag = _tag(tags, "TKEY", "initialkey", "key")
+            if key_tag is not None:
+                read.key = str(key_tag) or None
+    except Exception:
+        pass
+    return read
+
+
+def _progress(log: Optional[Callable[[str], None]], done: int, total: int) -> None:
+    if log and (done % TAG_PROGRESS_EVERY == 0 or done == total):
+        log(f"reading tags: {done}/{total} file(s)")
+
+
 def tracks_from_files(files: list[str], *, start_idx: int = 0,
                       log: Optional[Callable[[str], None]] = None) -> list[Track]:
     """Build `Track` objects for the given audio files from their embedded tags.
@@ -296,75 +368,56 @@ def tracks_from_files(files: list[str], *, start_idx: int = 0,
     "reading tags: N/M" line every `TAG_PROGRESS_EVERY` files, for a progress
     bar: in the browser build a library's tags take a minute.
     """
-    try:
-        from mutagen import File
-    except ImportError:
-        raise RuntimeError("mutagen is required for ID3 reading. Install with: pip install mutagen")
-
+    File = _mutagen_file()
     tracks: list[Track] = []
     idx = start_idx
     for done, filepath in enumerate(files, start=1):
         idx += 1
-        if log and (done % TAG_PROGRESS_EVERY == 0 or done == len(files)):
-            log(f"reading tags: {done}/{len(files)} file(s)")
-        title = "Unknown"
-        artist = "Unknown"
-        bpm = None
-        duration = None
-        key = None
-
-        try:
-            audio = File(filepath)
-            if audio is None:
-                continue
-
-            # Get duration
-            if hasattr(audio, "info") and hasattr(audio.info, "length"):
-                duration = audio.info.length
-
-            # Get title, artist, BPM, key from tags. One lookup per field across
-            # every container's spelling of it — see `_tag`.
-            if hasattr(audio, "tags") and audio.tags:
-                tags = audio.tags
-
-                title = _tag(tags, "TIT2", "title", "\xa9nam") or "Unknown"
-                artist = _tag(tags, "TPE1", "artist", "\xa9ART") or "Unknown"
-
-                if isinstance(title, bytes):
-                    title = title.decode("utf-8", errors="replace")
-                if isinstance(artist, bytes):
-                    artist = artist.decode("utf-8", errors="replace")
-
-                bpm_tag = _tag(tags, "TBPM", "bpm", "tmpo")
-                if bpm_tag is not None:
-                    try:
-                        bpm = float(str(bpm_tag))
-                    except (ValueError, TypeError):
-                        pass
-                    # A "0" BPM tag is a placeholder, not a measurement. Leaving
-                    # it as 0.0 would make `require_bpm` count the track as
-                    # analyzed and then compare it against nothing.
-                    if bpm is not None and bpm <= 0:
-                        bpm = None
-
-                key_tag = _tag(tags, "TKEY", "initialkey", "key")
-                if key_tag is not None:
-                    key = str(key_tag) or None
-        except Exception:
-            pass
-
-        if duration is None:
+        _progress(log, done, len(files))
+        read = _read_file_tags(File, filepath)
+        if read is None or read.duration is None:
             continue
-
         tracks.append(
             Track(
                 id=str(idx),
-                title=str(title),
-                artist=str(artist),
+                title=str(read.title) if read.title is not None else "Unknown",
+                artist=str(read.artist) if read.artist is not None else "Unknown",
                 file_path=filepath,
-                bpm=bpm,
-                key=key,
-                duration_seconds=duration,
+                bpm=read.bpm,
+                key=read.key,
+                duration_seconds=read.duration,
+            )
+        )
+    return tracks
+
+
+def library_tracks_from_files(files: list[str], *, start_idx: int = 0,
+                              log: Optional[Callable[[str], None]] = None) -> list[Track]:
+    """Every one of `files` as a `Track`, for a library (plan, SET4).
+
+    `tracks_from_files` read for a library instead of the duplicate prefilter.
+    A library must list every file, so one whose length cannot be read is kept
+    with the length blank, and so is one mutagen sees no audio in. A field the
+    tags lack is blank, `""` or None, never "Unknown", so the page flags it.
+    Each track's id is its path: sequential ids would move when a file is added
+    and could repeat a database's own row ids beside them, and a set finds its
+    tracks by id. `start_idx` is taken, and unused, so the readers that merge
+    sources can be handed either function.
+    """
+    File = _mutagen_file()
+    tracks: list[Track] = []
+    for done, filepath in enumerate(files, start=1):
+        _progress(log, done, len(files))
+        read = _read_file_tags(File, filepath) or _FileTags()
+        tracks.append(
+            Track(
+                id=filepath,
+                title=str(read.title) if read.title is not None else "",
+                artist=str(read.artist) if read.artist is not None else "",
+                file_path=filepath,
+                bpm=read.bpm,
+                key=read.key,
+                duration_seconds=read.duration,
             )
         )
     return tracks

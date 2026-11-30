@@ -1,7 +1,7 @@
 """A Rekordbox library's tracks, from whichever of its sources can be read.
 
 In `core` because more than one feature reads a library as `Track`s: the
-`rekordbox` command does, `selecta library` will (plan, SET4), and so will the
+`rekordbox` command does, `selecta library` does (plan, SET4), and so will the
 library manager. A feature cannot import a sibling, so the readers moved here
 from `features/rekordbox/` (plan, SET3), unchanged.
 
@@ -29,6 +29,11 @@ Returns plain `Track` dataclasses so the rest of the pipeline doesn't depend on
 pyrekordbox's ORM objects. What each tier did is reported through `log`, which
 `rekordbox` passes as `print`: the regression harness reads its counts from
 those lines, so their text is part of the command's output.
+
+`load_master_db` and `load_export_pdb` are tiers 1 and 3 alone, for a caller
+whose source is one thing and must not quietly become another: `selecta
+library`, whose `export.pdb` tier reads the files without a row through
+`library_tracks_from_files`, so every track there has an id of its own.
 """
 from __future__ import annotations
 
@@ -41,6 +46,9 @@ from selecta.core.tags import tracks_from_files
 from selecta.core.track import AUDIO_EXTS as _AUDIO_EXTS, Track, iter_audio_files
 
 Log = Callable[[str], None]
+
+#: Reads tracks from audio files' tags: `tracks_from_files`' signature.
+ReadFiles = Callable[..., list[Track]]
 
 
 def _quiet(_: str) -> None:
@@ -119,6 +127,27 @@ def load_tracks(db_path: str, *, usb_path: Optional[str] = None,
     )
 
 
+def load_master_db(db_path: str, *, log: Optional[Log] = None) -> list[Track]:
+    """Every track in the `master.db` at `db_path`, and nothing else.
+
+    `load_tracks`' first tier on its own: no other source is tried when this
+    one fails, and the error reaches the caller. Paths are as the database
+    stores them. For `selecta library` (plan, SET4), whose source is one thing.
+    """
+    return _load_v6_tracks(os.path.normpath(db_path), None, log or _quiet)
+
+
+def load_export_pdb(pdb_path: str, *, usb_path: Optional[str] = None,
+                    log: Optional[Log] = None, read_files: Optional[ReadFiles] = None) -> list[Track]:
+    """Every audio file on a USB, with its `export.pdb` row's analysis where it has one.
+
+    `load_tracks`' third tier on its own, as `load_master_db` is the first.
+    `read_files` reads the files without a row, `tracks_from_files` unless
+    given: `selecta library` passes `library_tracks_from_files`.
+    """
+    return _load_pdb_tracks(pdb_path, usb_path, log or _quiet, read_files or tracks_from_files)
+
+
 def _load_v6_tracks(db_path: str, usb_path: Optional[str], log: Log) -> list[Track]:
     if not os.path.isfile(db_path):
         raise FileNotFoundError(f"master.db not found at {db_path}")
@@ -147,7 +176,8 @@ def _load_v6_tracks(db_path: str, usb_path: Optional[str], log: Log) -> list[Tra
     return tracks
 
 
-def _load_pdb_tracks(pdb_path: str, usb_path: Optional[str], log: Log) -> list[Track]:
+def _load_pdb_tracks(pdb_path: str, usb_path: Optional[str], log: Log,
+                     read_files: Optional[ReadFiles] = None) -> list[Track]:
     """Every audio file on the USB, with its export.pdb row's analysis where it has one.
 
     Rows are matched to files by path, which is exact here: the database and
@@ -183,7 +213,7 @@ def _load_pdb_tracks(pdb_path: str, usb_path: Optional[str], log: Log) -> list[T
     log(f"using {pdb_path}: {len(tracks)} USB track(s) with exported analysis, "
           f"{len(unmatched)} via ID3 only")
     if unmatched:
-        tracks.extend(tracks_from_files(unmatched, start_idx=len(tracks), log=log))
+        tracks.extend((read_files or tracks_from_files)(unmatched, start_idx=len(tracks), log=log))
     return tracks
 
 

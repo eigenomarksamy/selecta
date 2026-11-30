@@ -77,7 +77,8 @@ it. A new ticket gets its issue when it is added.
 ## Where selecta stands
 
 Checked 2026-11-18. All seven commands run natively, in `selecta web`, and in
-the browser build. Version 0.2.0, no unit tests and no CI; the regression
+the browser build, and so does the eighth, `library`, since
+[SET4](#set4) (2026-11-30). Version 0.2.0, no unit tests and no CI; the regression
 harness's quick tier exists since 2026-11-29 ([H5](#h5)). This is what is
 still open in each command:
 
@@ -90,6 +91,7 @@ still open in each command:
 | `quality` | done | Nothing. A USB alone gets its Rekordbox claims from its `export.pdb` since [F6](#f6), in the browser build too since [F9](#f9) | — |
 | `playlist-diff` | done | No saved login in the CLI or `selecta web`. Spotify only serves playlists you own or collaborate on | [S5](#s5). The second is Spotify's rule |
 | `playlist-export` | done | No saved login in the CLI or `selecta web`. Spotify only serves playlists you own or collaborate on | [S5](#s5). The second is Spotify's rule |
+| `library` | done | Nothing. Setcraft's library from `master.db`, `export.pdb` or a folder, since [SET4](#set4) | — |
 
 Of the front ends, `selecta web` is done. Its one planned item, a timeline view
 of `analyze`'s phrases, is deferred ([Phase 1](#deferred-on-purpose)). The
@@ -105,9 +107,10 @@ the README's [Ideas](../README.md#ideas--not-implemented) section, and none has
 any code yet. Setcraft, a part of the page for composing DJ sets, is planned in
 [the SET lane](#the-set-lane-setcraft). Its area, model and a set's properties
 exist since [SET1](#set1), a library from a Rekordbox XML since
-[SET2](#set2), its own format with the tab's autosave since [SET5](#set5),
-and a set's order and pool since [SET6](#set6), at `#/sets`, out of the
-sidebar until its first version is complete.
+[SET2](#set2), and from `master.db`, `export.pdb` or a folder through
+`selecta library` since [SET4](#set4), its own format with the tab's autosave
+since [SET5](#set5), and a set's order and pool since [SET6](#set6), at
+`#/sets`, out of the sidebar until its first version is complete.
 
 ## Rules every phase keeps
 
@@ -1271,7 +1274,7 @@ and archives of sets, and public share links are not planned at all.
   3,664 tracks ([log](#log)).
 
 <a id="set4"></a>
-### SET4 · `selecta library`: a library from `master.db`, `export.pdb` or a folder · m
+### SET4 · `selecta library`: a library from `master.db`, `export.pdb` or a folder · *done*
 
 - **Change:** a new read-only feature, `features/library/`, registered in
   `cli.FEATURES`: `selecta library [source]`. The source is a `master.db`, an
@@ -1296,6 +1299,28 @@ and archives of sets, and public share links are not planned at all.
   README's command table and `CLAUDE.md` describe the command, with its
   measured baseline.
 - **Needs:** [SET3](#set3), and [SET2](#set2) for setcraft to open its file.
+- **Result:** `features/library/`, through `core/rekordbox_tracks.py`'s new
+  `load_master_db` and `load_export_pdb`, its first and third tiers alone, so
+  a source never quietly becomes another library, and `core.tags`'
+  `library_tracks_from_files`. `SOURCE` takes a folder or a USB in the forms,
+  and a file on the command line; `--db-path` takes a `master.db` or an
+  `export.pdb`, which a tab picks. Setcraft's loader lists the
+  `library_*.json` reports and opens one, or a file picked from disk
+  (`selectaLibrary.ts`). Measured natively: the local `master.db` 3,795
+  tracks, the reference USB 3,664 and its `Contents` folder 3,664, each equal
+  to `rekordbox --export-csv`'s count on the same `master.db` or `export.pdb`,
+  and to its rows except that the USB's 15 tracks read from tags with no
+  artist are blank, not "Unknown". Picked in the browser build, the same three
+  give reports byte-identical to native once paths are mapped. Every key reads,
+  and the `master.db` library flags 5 tracks without an artist and 10 without
+  a BPM, as SET2's XML does. Two findings. Tracks read from tags beside
+  `export.pdb`'s rows had sequential ids that repeat the rows' (64 ids on the
+  reference USB are used twice), so the library names such a track by its path,
+  and `rekordbox` keeps its ids, which its reports and the harness hash. And
+  `master.db`'s ids are the collection XML's `TrackID`s, all 3,795, so a set
+  built from the XML finds its tracks in a `master.db` library by id. The
+  harness's quick and slow tiers pass unchanged, `selecta --help` works with
+  no extras installed, and 62 tests pass in `npm test` ([log](#log)).
 
 <a id="set5"></a>
 ### SET5 · Setcraft's own format, and the tab's autosave · *done*
@@ -1739,6 +1764,15 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-30 · SET4** · Done: `selecta library` reads one source, the local
+  or a given `master.db`, a USB's `export.pdb` or a folder's tags, into
+  `out/library/library_<name>.json`, and setcraft opens it from the report
+  list or from disk, in both builds. 3,795, 3,664 and 3,664 tracks, each equal
+  to `rekordbox --export-csv`'s on the same source, and byte-identical in a tab
+  once paths are mapped. Found that `rekordbox`'s tracks read from tags beside
+  `export.pdb`'s rows reuse the rows' ids, 64 of them on the reference USB;
+  the library names such tracks by path, and `rekordbox` is unchanged. 62
+  tests in `npm test`; the harness's quick and slow tiers pass unchanged.
 - **2026-11-30 · SET6** · Done: a set's order, as its slots, each track a slot
   of its own until SET7, and its pool, filled from the library to the end, a
   position or the pool, and reordered by dragging and by keyboard alone. A

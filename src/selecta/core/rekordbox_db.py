@@ -72,7 +72,7 @@ def open_database(db_path: Optional[str] = None, *, log: Optional[Callable[[str]
     from selecta.core.paths import scratch
     from selecta.core.sqlcipher import decrypt_file
 
-    source = db_path or _local_db_path()
+    source = db_path or local_db_path()
     wal = source + "-wal"
     if log and os.path.isfile(wal) and os.path.getsize(wal):
         # Pages in the write-ahead log are not in the file this decrypts, and
@@ -132,7 +132,7 @@ def _have_sqlcipher() -> bool:
     return True
 
 
-def _local_db_path() -> str:
+def local_db_path() -> str:
     """Where the local Rekordbox keeps `master.db`, as pyrekordbox finds it."""
     from pyrekordbox.config import get_config
 

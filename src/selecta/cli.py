@@ -21,13 +21,15 @@ from selecta.features import (
     analyze,
     catalog,
     duplicates,
+    library,
     playlist_diff,
     playlist_export,
     quality,
     rekordbox,
 )
 
-FEATURES = (catalog, duplicates, rekordbox, analyze, quality, playlist_diff, playlist_export)
+FEATURES = (catalog, duplicates, rekordbox, analyze, quality, playlist_diff, playlist_export,
+            library)
 
 # Front ends over FEATURES rather than features themselves: `selecta web` drives
 # every command, which rule 1 forbids a feature to do. Registered the same way.

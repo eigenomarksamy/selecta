@@ -1,11 +1,14 @@
 // Setcraft's library: `#/sets/library`. One library per session, loaded from
-// a Rekordbox collection XML (SET2), searched, sorted and filtered on every
-// field and on its flags, and the place tracks are added to a set's pool from.
+// a Rekordbox collection XML (SET2) or a `selecta library` report (SET4),
+// searched, sorted and filtered on every field and on its flags, and the
+// place tracks are added to a set's pool from.
 //
-// The XML is read in the tab and stays there: nothing is uploaded, and the
-// browser build's CSP is unchanged. What the library holds is the file's text
-// as written, so every cell of it is `.as-is`.
+// The XML is read in the tab and stays there, and a report is one the page
+// already lists: nothing is uploaded, and the browser build's CSP is
+// unchanged. What the library holds is the source's text as written, so every
+// cell of it is `.as-is`.
 import { useEffect, useMemo, useState } from "react";
+import { api, type ReportFile } from "../api";
 import { Empty, ErrorBox } from "../components";
 import { clock, plural } from "../format";
 import { href } from "../router";
@@ -21,7 +24,7 @@ import {
   type SortField,
 } from "./library.ts";
 import { displayName, updateSet, type Library, type LibraryTrack, type Session } from "./model.ts";
-import { parseRekordboxXml } from "./rekordboxXml.ts";
+import { isLibraryReport, parseLibraryFile, readSelectaLibrary } from "./selectaLibrary.ts";
 import { addToOrder, addToPool } from "./sequence.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
 import { updateSession, useSession } from "./store.ts";
@@ -43,52 +46,96 @@ export function LibraryPage() {
           Library {library && <span className="muted as-is small">{library.name}</span>}
         </h1>
         <p>
-          The tracks your sets are built from. Read from a Rekordbox collection XML in this tab: nothing is uploaded and
-          nothing in the file or the library changes.
+          The tracks your sets are built from: a Rekordbox collection XML, read in this tab, or a library the{" "}
+          <a href={href("/run/library")}>library</a> command read from a master.db, a USB or a folder. Nothing is
+          uploaded and nothing in the file or the library changes.
         </p>
       </header>
       <SaveNotice />
       <LoadLibrary session={session} onLoaded={setLoaded} />
       {loaded && <LoadedNotice result={loaded} />}
       {library ? <LibraryTable key={library.name + library.tracks.length} library={library} session={session} /> : (
-        <Empty>No library yet. In Rekordbox, File › Export Collection in xml format, then load the file here.</Empty>
+        <Empty>
+          No library yet. In Rekordbox, File › Export Collection in xml format, then load the file here. Or run{" "}
+          <a href={href("/run/library")}>library</a> on a master.db, a USB or a folder, and open what it read.
+        </Empty>
       )}
     </div>
   );
 }
 
-/** The file picker, here and on the sets page. Loading again replaces the library and keeps every set. */
+/**
+ * The file picker and the list of `selecta library` reports, here and on the
+ * sets page. Loading again replaces the library and keeps every set.
+ */
 export function LoadLibrary({ session, onLoaded }: { session: Session; onLoaded?: (r: Relinked) => void }) {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [reports, setReports] = useState<ReportFile[]>([]);
+  const [chosen, setChosen] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    // The list is a shortcut beside the picker, so a list that cannot be had is no error.
+    api
+      .reports()
+      .then(({ files }) => live && setReports(files.filter(isLibraryReport)))
+      .catch(() => live && setReports([]));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const load = async (read: () => Promise<Library>) => {
+    setBusy(true);
+    try {
+      const library = await read();
+      let result: Relinked | undefined;
+      updateSession((s) => (result = loadLibrary(s, library)).session);
+      setError(null);
+      if (result) onLoaded?.(result);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const report = reports.find((r) => r.rel === chosen) ?? reports[0];
+
   return (
     <div className="field load-library">
       <label htmlFor="library-file">{session.library ? "Load another library" : "Load a library"}</label>
       <input
         id="library-file"
         type="file"
-        accept=".xml,application/xml,text/xml"
+        accept=".xml,.json,application/xml,text/xml,application/json"
         disabled={busy}
-        onChange={async (e) => {
+        onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (!file) return;
-          setBusy(true);
-          try {
-            const library = parseRekordboxXml(await file.text(), file.name);
-            let result: Relinked | undefined;
-            updateSession((s) => (result = loadLibrary(s, library)).session);
-            setError(null);
-            if (result) onLoaded?.(result);
-          } catch (err) {
-            setError(err);
-          } finally {
-            setBusy(false);
-          }
+          if (file) void load(async () => parseLibraryFile(await file.text(), file.name));
         }}
       />
+      {report && (
+        <div className="toolbar library-reports">
+          <label className="inline">
+            or a library selecta read
+            <select className="as-is" value={report.rel} disabled={busy} onChange={(e) => setChosen(e.target.value)}>
+              {reports.map((r) => (
+                <option key={r.rel} value={r.rel}>
+                  {r.name} · {new Date(r.mtime * 1000).toLocaleString()}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button disabled={busy} onClick={() => void load(async () => readSelectaLibrary(await api.raw<unknown>(report.rel), report.name))}>
+            Open
+          </button>
+        </div>
+      )}
       <p className="help">
-        A Rekordbox collection XML. {session.library && "Your sets keep their tracks: each is found again by its id, then by its path."}
+        A Rekordbox collection XML, or a library the <a href={href("/run/library")}>library</a> command read from a
+        master.db, a USB or a folder. {session.library && "Your sets keep their tracks: each is found again by its id, then by its path."}
       </p>
       <ErrorBox error={error} />
     </div>
