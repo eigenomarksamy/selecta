@@ -926,7 +926,7 @@ lossless files, and the SET lane, setcraft.
 - **Needs:** nothing.
 
 <a id="w17"></a>
-### W17 · Copy a playlist export as a list of tracks · s
+### W17 · Copy a playlist export as a list of tracks · s · *done*
 
 - **Change:** a `playlist-export` CSV opens in the page's generic table view
   today (`viewFor` in `frontend/src/pages/ReportPage.tsx`), with no way to
@@ -949,6 +949,21 @@ lossless files, and the SET lane, setcraft.
   table. `npm run build` in `frontend/` passes, and the browser CSP is
   unchanged.
 - **Needs:** nothing.
+- **Result:** `viewFor` sends any CSV in a `playlist-export` folder to
+  `PlaylistExportView`: `TableView` under a bar with the switch and *Copy as
+  list*, and no Table tab, since the view is the table. The copy is the whole
+  CSV in its own order, whatever the table is filtered or sorted by. A track
+  with no artist is copied as its title alone, as `PlaylistDiffView`'s list
+  does. A CSV without `Track Name` and `Artist Name(s)` gets the table alone.
+  The line format is `views/trackList.ts`, plain functions for SET12 to share.
+  `npm run build`, `npm test` and `python build_browser.py --no-install` pass.
+  Checked in `selecta web` with headless Edge on a 130-track fixture export,
+  past the table's 100-row page: 130 lines in both orders, `Track - Original
+  Mix`, two artists, a Korean title and a missing artist as expected, both
+  controls by keyboard, the switch kept after a reload, two other CSVs in the
+  plain table, and no console errors, in light, dark and at phone width.
+  Checked by hand on selecta.eigenomar.com after the deploy, on a real
+  export. `_headers` didn't change, and the live CSP is the same.
 
 <a id="w18"></a>
 ### W18 · The ecosystem's tab icon · xs · *done*
@@ -1765,6 +1780,10 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-30 · W17** · Done: a `playlist-export` CSV opens under a bar that
+  copies its tracks as `Artist - Track` or `Track - Artist` lines, in the
+  CSV's order, with the order remembered. Checked in `selecta web` on a
+  130-track fixture and by hand on selecta.eigenomar.com. The CSP is unchanged.
 - **2026-11-30 · SET4** · Done: `selecta library` reads one source, the local
   or a given `master.db`, a USB's `export.pdb` or a folder's tags, into
   `out/library/library_<name>.json`, and setcraft opens it from the report
