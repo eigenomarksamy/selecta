@@ -24,7 +24,7 @@ export function parseRekordboxXml(text: string, name: string): Library {
   if (doc.getElementsByTagName("parsererror").length > 0) {
     throw new Error(`${name} is not well-formed XML, so it cannot be read.`);
   }
-  return { name, tracks: readCollection(doc.documentElement, name) };
+  return { name, tracks: readCollection(doc.documentElement, name), kind: "xml" };
 }
 
 /** Each `TRACK` directly under `COLLECTION`, in the file's order. Playlists' `TRACK`s are references, not tracks. */

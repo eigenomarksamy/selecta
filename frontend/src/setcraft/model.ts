@@ -28,6 +28,12 @@ export interface TrackCopy {
   key?: string;
   seconds?: number;
   path?: string;
+  /**
+   * The library a BPM or key the source lacked was filled from (SET18,
+   * fill.ts), by its name. Absent for a value the source read itself.
+   */
+  bpmFrom?: string;
+  keyFrom?: string;
 }
 
 export interface LibraryTrack extends TrackCopy {
@@ -35,9 +41,15 @@ export interface LibraryTrack extends TrackCopy {
   id: string;
 }
 
+/** What a library was read from: the page's XML reader, or the source `selecta library` names. */
+export const LIBRARY_KINDS = ["xml", "master.db", "export.pdb", "folder"] as const;
+export type LibraryKind = (typeof LIBRARY_KINDS)[number];
+
 export interface Library {
   name: string;
   tracks: LibraryTrack[];
+  /** Absent for a library loaded before SET18, or a report that does not say. */
+  kind?: LibraryKind;
 }
 
 /**

@@ -875,7 +875,12 @@ exported as written.
 
 - **A library:** a Rekordbox collection XML (*File > Export Collection in xml
   format*), read in the tab, or a report of [`selecta library`](#selecta-library),
-  from the report list or from disk.
+  from the report list or from disk. A library read from a folder has only
+  what its files' tags say, and tags rarely carry a BPM, so setcraft fills
+  its missing BPMs and keys from your collection XML or a library of a
+  `master.db` or a USB: matched by path, by the end of the path for a folder
+  picked in the browser, then by artist, title and length. A filled value
+  is marked with where it came from, and a value the tags had is kept.
 - **Sets:** any number, each with a name, artwork, target length, medium,
   styles, genres, dates and notes. A set's page holds the library too,
   searched and filtered by artist, title, BPM, length and key, so tracks go

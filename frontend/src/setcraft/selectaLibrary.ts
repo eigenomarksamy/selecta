@@ -10,7 +10,7 @@
 // (src/selecta/core/track.py). What it writes is kept as written: a blank
 // string or a null is an absent field, and a BPM or length of 0 is "not
 // recorded", absent too, as the XML's are, so the library's flags see them.
-import type { Library, LibraryTrack } from "./model.ts";
+import { LIBRARY_KINDS, type Library, type LibraryKind, type LibraryTrack } from "./model.ts";
 import { parseRekordboxXml } from "./rekordboxXml.ts";
 
 /** What the file says it is: `FORMAT` and `FORMAT_VERSION` in `features/library/command.py`. */
@@ -32,7 +32,11 @@ export function readSelectaLibrary(data: unknown, name: string): Library {
     );
   }
   if (!Array.isArray(data.tracks)) throw new Error(`${name} has no list of tracks.`);
-  return { name, tracks: data.tracks.map((t, index) => trackFromEntry(t, index)) };
+  const library: Library = { name, tracks: data.tracks.map((t, index) => trackFromEntry(t, index)) };
+  // What it was read from (SET18): a folder's library is its tags alone.
+  const kind = isObject(data.source) ? data.source.kind : undefined;
+  if (LIBRARY_KINDS.includes(kind as LibraryKind) && kind !== "xml") library.kind = kind as LibraryKind;
+  return library;
 }
 
 /** One track from one entry of the file's `tracks`. `index` names an entry with neither an id nor a path. */

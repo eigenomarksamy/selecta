@@ -27,6 +27,7 @@ import {
   type SortField,
 } from "./library.ts";
 import { displayName, findSet, updateSet, type Library, type LibraryTrack, type Session, type SetcraftSet } from "./model.ts";
+import { fillFrom, readFromTags, type FillResult } from "./fill.ts";
 import { isLibraryReport, parseLibraryFile, readSelectaLibrary } from "./selectaLibrary.ts";
 import { addToOrder, addToPool, chosenRef } from "./sequence.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
@@ -74,6 +75,7 @@ export function LibraryPage({ fromSet }: { fromSet?: string }) {
       <SaveNotice />
       <LoadLibrary session={session} onLoaded={setLoaded} />
       {loaded && <LoadedNotice result={loaded} />}
+      {library && <FillGaps session={session} />}
       {library ? (
         <LibraryTable key={library.name + library.tracks.length} library={library} session={session} preferred={from?.id} />
       ) : (
@@ -90,15 +92,11 @@ export function LibraryPage({ fromSet }: { fromSet?: string }) {
  * The file picker and the list of `selecta library` reports, here and on the
  * sets page. Loading again replaces the library and keeps every set.
  */
-export function LoadLibrary({ session, onLoaded }: { session: Session; onLoaded?: (r: Relinked) => void }) {
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
+/** The `selecta library` reports the page lists. A list that cannot be had is no error: it is a shortcut beside the picker. */
+function useLibraryReports(): ReportFile[] {
   const [reports, setReports] = useState<ReportFile[]>([]);
-  const [chosen, setChosen] = useState("");
-
   useEffect(() => {
     let live = true;
-    // The list is a shortcut beside the picker, so a list that cannot be had is no error.
     api
       .reports()
       .then(({ files }) => live && setReports(files.filter(isLibraryReport)))
@@ -107,6 +105,14 @@ export function LoadLibrary({ session, onLoaded }: { session: Session; onLoaded?
       live = false;
     };
   }, []);
+  return reports;
+}
+
+export function LoadLibrary({ session, onLoaded }: { session: Session; onLoaded?: (r: Relinked) => void }) {
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const reports = useLibraryReports();
+  const [chosen, setChosen] = useState("");
 
   const load = async (read: () => Promise<Library>) => {
     setBusy(true);
@@ -160,6 +166,129 @@ export function LoadLibrary({ session, onLoaded }: { session: Session; onLoaded?
         master.db, a USB or a folder. {session.library && "Your sets keep their tracks: each is found again by its id, then by its path."}
       </p>
       <ErrorBox error={error} />
+    </div>
+  );
+}
+
+/**
+ * The library's missing BPMs and keys (SET18): why they are missing, and a
+ * fill from a Rekordbox library, the collection XML or a `selecta library`
+ * report of a master.db or a USB, matched as `fill.ts` matches. Open at once
+ * for a library read from tags, or one with many gaps; folded otherwise.
+ */
+export function FillGaps({ session }: { session: Session }) {
+  const library = session.library;
+  const reports = useLibraryReports();
+  const [chosen, setChosen] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [done, setDone] = useState<{ source: string; result: FillResult } | null>(null);
+  if (!library) return null;
+  const noBpm = library.tracks.filter((t) => t.bpm === undefined).length;
+  const noKey = library.tracks.filter((t) => t.key === undefined).length;
+  if (!done && noBpm + noKey === 0) return null;
+
+  const tags = readFromTags(library);
+  const many = noBpm + noKey > library.tracks.length * 0.05;
+  const inSets = session.sets.some((set) => set.slots.length + set.pool.length > 0);
+  const others = reports.filter((r) => r.name !== library.name);
+  const report = others.find((r) => r.rel === chosen) ?? others[0];
+
+  const fill = async (read: () => Promise<Library>) => {
+    setBusy(true);
+    try {
+      const source = await read();
+      if (readFromTags(source)) {
+        throw new Error(
+          `${source.name} was read from a folder's tags too, so it has no analysis to give. Pick a collection XML, or a library selecta read from a master.db or a USB.`,
+        );
+      }
+      let result: FillResult | undefined;
+      updateSession((s) => {
+        if (!s.library) return s;
+        result = fillFrom(s.library, source);
+        return { ...s, library: result.library };
+      });
+      if (result) setDone({ source: source.name, result });
+      setError(null);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <details className="fill-gaps" open={tags || many || done !== null}>
+      <summary>
+        {noBpm + noKey === 0
+          ? "Every track has a BPM and a key"
+          : `${plural(noBpm, "track")} without a BPM, ${noKey.toLocaleString()} without a key`}
+      </summary>
+      <p className="help">
+        {tags
+          ? "This library was read from the files' tags, and a file rarely carries a BPM: Rekordbox's analysis does. "
+          : "Rekordbox has not analysed these, or the library did not say. "}
+        Fill the gaps from a Rekordbox library: your collection XML (File › Export Collection in xml format), or a
+        library the <a href={href("/run/library")}>library</a> command read from a master.db or a USB. Each track is
+        matched by its path, then by the end of its path, then by artist, title and length. Only missing values are
+        filled, and each says where it came from.
+        {inSets && " Tracks already in a set keep the values they were added with, so fill before building."}
+      </p>
+      <div className="toolbar">
+        <label className="button file-button">
+          Fill from a file…
+          <input
+            type="file"
+            accept=".xml,.json,application/xml,text/xml,application/json"
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void fill(async () => parseLibraryFile(await file.text(), file.name));
+            }}
+          />
+        </label>
+        {report && (
+          <>
+            <label className="inline">
+              or from
+              <select className="as-is" value={report.rel} disabled={busy} onChange={(e) => setChosen(e.target.value)}>
+                {others.map((r) => (
+                  <option key={r.rel} value={r.rel}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              disabled={busy}
+              onClick={() => void fill(async () => readSelectaLibrary(await api.raw<unknown>(report.rel), report.name))}
+            >
+              Fill
+            </button>
+          </>
+        )}
+      </div>
+      {done && <FilledNotice source={done.source} result={done.result} />}
+      <ErrorBox error={error} />
+    </details>
+  );
+}
+
+function FilledNotice({ source, result: r }: { source: string; result: FillResult }) {
+  const how = [
+    r.matched.path && `${r.matched.path.toLocaleString()} by path`,
+    r.matched.tail && `${r.matched.tail.toLocaleString()} by the end of the path`,
+    r.matched.meta && `${r.matched.meta.toLocaleString()} by artist, title and length`,
+  ].filter(Boolean);
+  return (
+    <div className={r.bpm + r.key ? "notice" : "warn-box"}>
+      Filled {plural(r.bpm, "BPM")} and {plural(r.key, "key")} from <span className="as-is">{source}</span>
+      {how.length > 0 && <>, matching {how.join(", ")}</>}.
+      {r.ambiguous > 0 && ` ${plural(r.ambiguous, "track")} fit more than one track there and were left alone.`}
+      {r.unmatched > 0 && ` ${plural(r.unmatched, "track")} matched nothing there.`} Still without a BPM:{" "}
+      {r.noBpm.toLocaleString()}; without a key: {r.noKey.toLocaleString()}.
     </div>
   );
 }
@@ -464,12 +593,25 @@ function TrackRow({
       <td className="num">{clock(t.seconds)}</td>
       <td>
         {inSet && <span className="badge in-set">in the {inSet}</span>}
+        <FilledBadge track={t} />
         <Flags reasons={trackFlags(t)} />
       </td>
       <td className="as-is path-cell" title={t.path}>
         {t.path}
       </td>
     </tr>
+  );
+}
+
+/** Which of a track's values were filled from another library (SET18), and from which. */
+export function FilledBadge({ track }: { track: { bpmFrom?: string; keyFrom?: string } }) {
+  const what = [track.bpmFrom && "BPM", track.keyFrom && "key"].filter(Boolean).join(" and ");
+  if (!what) return null;
+  const from = [...new Set([track.bpmFrom, track.keyFrom].filter(Boolean))].join(", ");
+  return (
+    <span className="badge filled" title={`${what} from ${from}`}>
+      {what} filled
+    </span>
   );
 }
 

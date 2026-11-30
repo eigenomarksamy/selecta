@@ -1332,6 +1332,27 @@ added the entry.
   (`duration.ts`'s `parseTrackLength`, not `parseLength`, for which 6:52 is
   hours). A track played more than once is flagged "repeat of #n" from its
   second time on.
+- **A library's gaps are filled from another** (SET18, `fill.ts`,
+  `FillGaps` in `LibraryPage.tsx`, on the library page and in a set's
+  *Library* section): a folder's library has only its tags, and on the
+  reference USB's `Contents` 1,850 of 3,664 tracks have no BPM. Missing BPMs
+  and keys are taken from a Rekordbox library, the XML or a `selecta library`
+  report whose `source.kind` is `master.db` or `export.pdb` (a `folder` source
+  is refused), matched by path, then by the path's tail (the file name and as
+  many folders above it as agree, which meets a tab's `/music/<folder>/…`),
+  then by artist, title and length. A tail of the file name alone must agree
+  on length too, and two candidates that fit equally match neither. Lengths
+  may differ by `FILL_LENGTH_TOLERANCE_SECONDS`, 2, not an import's 1, since a
+  tag's length and Rekordbox's whole seconds differ by just over one on one
+  track. Only gaps are filled; each filled value carries `bpmFrom` or
+  `keyFrom`, the source's name, which a set's copy keeps and the library's row
+  badges. A library's `kind` (`xml`, `master.db`, `export.pdb`, `folder`) is
+  what the box explains by. **Measured** on the `Contents` library: from the
+  USB's `export.pdb`, 1,803 BPMs and 8 keys, all 1,850 by path, 47 left, the
+  `export.pdb`'s own 47; the same with `/music/Contents/…` paths, all by the
+  tail; from the developer's XML, 1,792 BPMs and 8 keys, 1,516 by the tail and
+  286 by artist and title, 58 left: 45 tracks the XML lacks, 3 of another
+  length under a name it has, and 10 it has not analysed.
 - **A set is built without leaving it** (SET17): its page has a *Library*
   section, `LibraryPage.tsx`'s `LibraryTable` with a `target`, so the
   selection bar adds to that set alone and has no set to choose, the stats are

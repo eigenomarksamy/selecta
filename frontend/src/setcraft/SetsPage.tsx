@@ -21,7 +21,7 @@ import { Artwork } from "./Artwork.tsx";
 import { readArtwork } from "./artwork.ts";
 import { formatLength, parseLength } from "./duration.ts";
 import { downloadText } from "./download.ts";
-import { LibraryPage, LibraryTable, LoadedNotice, LoadLibrary } from "./LibraryPage.tsx";
+import { FillGaps, LibraryPage, LibraryTable, LoadedNotice, LoadLibrary } from "./LibraryPage.tsx";
 import { FLAG_REASONS, summarize, type Relinked } from "./library.ts";
 import {
   addEntry,
@@ -90,6 +90,7 @@ function SetLibrary({ set, session }: { set: SetcraftSet; session: Session }) {
             <a href={href("/sets/library", { set: set.id })}>Open the library on its own page</a>.
           </p>
           {loaded && <LoadedNotice result={loaded} />}
+          <FillGaps session={session} />
           <LibraryTable key={library.name + library.tracks.length} library={library} session={session} target={set} />
         </>
       ) : (
