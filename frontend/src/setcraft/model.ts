@@ -40,10 +40,19 @@ export interface Library {
   tracks: LibraryTrack[];
 }
 
-/** A track in a set: the library's id, and the copy. */
+/**
+ * A track in a set: the library's id, and the copy, whose values never
+ * change. The user's own values for it in this set sit beside them (SET6),
+ * each optional and absent when cleared.
+ */
 export interface TrackRef {
   libraryId: string;
   copy: TrackCopy;
+  note?: string;
+  /** The BPM it is played at, where that differs from its own. */
+  playingBpm?: number;
+  /** How long it is played for, in seconds. */
+  playingSeconds?: number;
 }
 
 export interface Slot {

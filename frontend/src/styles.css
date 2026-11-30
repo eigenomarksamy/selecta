@@ -1215,3 +1215,65 @@ select.as-is {
 .unmatched-list {
   margin: 0.25rem 0 0;
 }
+/* The order and the pool (SET6): handles, the user's playing values beside
+   the track's own, and where a drag would land. */
+.sequence {
+  max-width: 1300px;
+}
+.sequence-table td,
+.pool-table td {
+  vertical-align: middle;
+}
+.sequence-table tr.missing td {
+  background: var(--bad-soft);
+}
+.handle {
+  cursor: grab;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0.15rem 0.35rem;
+  user-select: none;
+}
+.handle:active {
+  cursor: grabbing;
+}
+.track-title {
+  display: block;
+}
+.track-artist {
+  display: block;
+}
+/* The track's own value, then the field for the playing one, empty until set. */
+.own {
+  display: inline-block;
+  min-width: 3.2rem;
+  color: var(--muted);
+  margin-right: 0.35rem;
+}
+.playing-input {
+  width: 4.6rem;
+  text-align: right;
+}
+.playing-input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.note-input {
+  min-width: 9rem;
+  width: 100%;
+}
+.position-input {
+  width: 3.6rem;
+  margin-right: 0.25rem;
+}
+.drop-over > td,
+section.drop-over {
+  background: var(--accent-soft);
+}
+tr.drop-end td {
+  text-align: center;
+  border-top: 1px dashed var(--border);
+}
+.empty-order.over .empty {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

@@ -13,14 +13,14 @@
 // user's, and a track's title, artist and key the library's, kept as written.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Empty, ErrorBox } from "../components";
-import { clock, plural } from "../format";
+import { plural } from "../format";
 import { href, navigate } from "../router";
 import { Artwork } from "./Artwork.tsx";
 import { readArtwork } from "./artwork.ts";
 import { formatLength, parseLength } from "./duration.ts";
 import { downloadText } from "./download.ts";
-import { Flags, LibraryPage, LoadedNotice, LoadLibrary } from "./LibraryPage.tsx";
-import { FLAG_REASONS, inLibrary, lookup, removeFromPool, summarize, trackFlags, type Relinked } from "./library.ts";
+import { LibraryPage, LoadedNotice, LoadLibrary } from "./LibraryPage.tsx";
+import { FLAG_REASONS, summarize, type Relinked } from "./library.ts";
 import {
   addEntry,
   addSet,
@@ -42,6 +42,7 @@ import {
 } from "./model.ts";
 import { exportName, exportSets, importSets, parse, type Imported } from "./setcraftFile.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
+import { Sequence } from "./Sequence.tsx";
 import { updateSession, useSession } from "./store.ts";
 
 export function SetsPage({ setId }: { setId?: string }) {
@@ -240,6 +241,10 @@ function SetCard({ set }: { set: SetcraftSet }) {
     p.recordingStatus,
   ].filter(Boolean);
   const tags = [...(p.styles ?? []), ...(p.genres ?? [])];
+  const counts = [
+    set.slots.length > 0 && plural(set.slots.length, "track"),
+    set.pool.length > 0 && `${set.pool.length.toLocaleString()} in the pool`,
+  ].filter(Boolean);
   return (
     <a className="card set-card" href={href(`/sets/${set.id}`)}>
       {p.artwork && <Artwork src={p.artwork} size={64} label={`artwork of ${displayName(set)}`} />}
@@ -247,6 +252,7 @@ function SetCard({ set }: { set: SetcraftSet }) {
         <span className={`set-name ${p.name ? "as-is" : ""}`}>{displayName(set)}</span>
         {facts.length > 0 && <span className="muted small as-is">{facts.join(" · ")}</span>}
         {tags.length > 0 && <span className="muted small as-is">{tags.join(" · ")}</span>}
+        {counts.length > 0 && <span className="muted small">{counts.join(" · ")}</span>}
       </div>
     </a>
   );
@@ -298,6 +304,9 @@ function SetEditor({ set, library }: { set: SetcraftSet; library: Library | null
         </div>
       </header>
 
+      <Sequence set={set} library={library} change={change} />
+
+      <h2>Properties</h2>
       <div className="form set-form">
         <Field id="set-name" label="Name" help="Without one, the set is named by the time it was created.">
           <input
@@ -373,73 +382,10 @@ function SetEditor({ set, library }: { set: SetcraftSet; library: Library | null
         <TextArea id="set-notes" label="Notes" value={p.notes} onChange={text("notes")} />
       </div>
 
-      <Pool set={set} library={library} onRemove={(i) => change((s) => removeFromPool(s, i))} />
     </div>
   );
 }
 
-/**
- * The set's pool: its tracks as it copied them, each flagged with what it
- * lacks and, when the library no longer has it, with that. Added from the
- * library; SET6 places them in the set's order.
- */
-function Pool({ set, library, onRemove }: { set: SetcraftSet; library: Library | null; onRemove: (index: number) => void }) {
-  const found = useMemo(() => lookup(library), [library]);
-  return (
-    <section className="pool">
-      <h2>Pool</h2>
-      {set.pool.length === 0 ? (
-        <p className="muted">
-          No tracks yet. Select them in the <a href={href("/sets/library")}>library</a> and add them to this set.
-        </p>
-      ) : (
-        <div className="table-scroll">
-          <table className="table pool-table">
-            <thead>
-              <tr>
-                <th>Artist</th>
-                <th>Title</th>
-                <th className="num">BPM</th>
-                <th>Key</th>
-                <th className="num">Length</th>
-                <th>Flags</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {set.pool.map((ref, i) => {
-                const c = ref.copy;
-                const missing = !inLibrary(ref, found);
-                return (
-                  <tr key={`${i}:${ref.libraryId}`} className={missing ? "missing" : ""}>
-                    <td className="as-is">{c.artist}</td>
-                    <td className="as-is">{c.title}</td>
-                    <td className="num">{c.bpm?.toFixed(2)}</td>
-                    <td className="as-is nowrap">{c.key}</td>
-                    <td className="num">{clock(c.seconds)}</td>
-                    <td>
-                      <Flags reasons={[...(missing ? (["not in the library"] as const) : []), ...trackFlags(c)]} />
-                    </td>
-                    <td>
-                      <button
-                        className="ghost small"
-                        aria-label={`Remove ${c.title ?? ref.libraryId} from the pool`}
-                        title="Remove from the pool"
-                        onClick={() => onRemove(i)}
-                      >
-                        ✕
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
-}
 
 function Field({ id, label, help, children }: { id: string; label: string; help?: ReactNode; children: ReactNode }) {
   return (

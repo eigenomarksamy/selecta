@@ -32,3 +32,17 @@ export function formatLength(seconds: number): string {
   const mm = String(m).padStart(2, "0");
   return s ? `${h}:${mm}:${String(s).padStart(2, "0")}` : `${h}:${mm}`;
 }
+
+/**
+ * A track's length as people write it, m:ss or h:mm:ss, in seconds; null for
+ * anything else or zero. Not `parseLength`: a set is hours, so there "6:52"
+ * is six hours, while a track is minutes, so here it is 412 seconds.
+ */
+export function parseTrackLength(text: string): number | null {
+  const match = text.trim().match(/^(?:(\d+):)?(\d+):([0-5]\d)$/);
+  if (!match) return null;
+  const [, h, m, s] = match;
+  if (h !== undefined && Number(m) > 59) return null;
+  const seconds = Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s);
+  return seconds || null;
+}

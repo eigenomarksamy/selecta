@@ -1233,10 +1233,35 @@ deploys, so each ticket ships as it is done, and the last of them adds the entry
   path (one kind of slash, and no case on a drive path), and one the new
   library lacks stays, shown from its copy and flagged "not in the library".
   A copy is never refreshed from the new library.
-- **A set's pool takes tracks from the library** (SET2, ahead of SET6, so a set
-  could hold a track to check against a reload): select them in the library
-  and add them, and remove one from the set's page. SET6 places them in the
-  set's order.
+- **A set's order is its slots** (SET6, `sequence.ts`, `Sequence.tsx`): without
+  slots (SET7), each track is a slot of its own, its one candidate chosen,
+  which is the free-form way to build a set and the only one so far, so SET7
+  builds on the same list. The pool holds tracks not yet placed. The library
+  adds its selection, in the order it was selected, to the end of the order,
+  before a position or to the pool; a pool track goes into the order the same
+  ways; a track goes back to the pool or out of the set. **Every move works by
+  mouse and by keyboard alone**: a track is dragged by its handle (the
+  browser's own drag and drop, carrying only "which list, which position" in a
+  module variable), or the handle is focused and moved with ↑ ↓ Home End, the
+  focus following it, or a position is typed and Enter pressed. A track's note,
+  playing BPM and playing length are the user's, optional fields on its
+  `TrackRef`, shown as fields beside its own values from the copy, which never
+  change; a cleared one is absent. A track's length is typed as m:ss
+  (`duration.ts`'s `parseTrackLength`, not `parseLength`, for which 6:52 is
+  hours). A track played more than once is flagged "repeat of #n" from its
+  second time on.
+
+**Verified** (SET6, 2026-11-30) with Chrome through `playwright-core`, in
+`selecta web` and in the browser build under `wrangler dev`: a 30-track set
+built from the collection XML, 27 tracks to the end, one at position 3 and two
+through the pool, one of them by its position field and one dragged; reordered
+by dragging, and by keyboard alone with ↑, Home, End, ↓ and a typed position,
+the focus staying on the moved track; a playing BPM and length shown beside
+the track's own, which stay; a repeat flagged "repeat of #5" and only it; the
+order and the playing values kept through a reload and in the export. No
+console error. 55 tests in `npm test`. A drag in Playwright that scrolls the
+page mid-way starts from whatever is under the pointer after the scroll, so
+the check runs in a viewport tall enough for the order and the pool together.
 
 **Verified** (SET5, 2026-11-30) with Chrome through `playwright-core`, in
 `selecta web` and in the browser build under `wrangler dev`: a set with every

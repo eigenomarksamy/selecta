@@ -105,9 +105,9 @@ the README's [Ideas](../README.md#ideas--not-implemented) section, and none has
 any code yet. Setcraft, a part of the page for composing DJ sets, is planned in
 [the SET lane](#the-set-lane-setcraft). Its area, model and a set's properties
 exist since [SET1](#set1), a library from a Rekordbox XML since
-[SET2](#set2), and its own format with the tab's autosave since
-[SET5](#set5), at `#/sets`, out of the sidebar until its first version is
-complete.
+[SET2](#set2), its own format with the tab's autosave since [SET5](#set5),
+and a set's order and pool since [SET6](#set6), at `#/sets`, out of the
+sidebar until its first version is complete.
 
 ## Rules every phase keeps
 
@@ -1346,7 +1346,7 @@ and archives of sets, and public share links are not planned at all.
   ([log](#log)).
 
 <a id="set6"></a>
-### SET6 · The sequence and the pool · m
+### SET6 · The sequence and the pool · *done*
 
 - **Change:** a set's order of tracks, and its pool of tracks not yet placed.
   Tracks are added from the library one at a time or as a selection, to the
@@ -1362,6 +1362,22 @@ and archives of sets, and public share links are not planned at all.
   show beside the set's, and a repeated track is flagged. Tests cover inserting
   and reordering.
 - **Needs:** [SET2](#set2).
+- **Result:** `frontend/src/setcraft/sequence.ts` (the operations, with
+  `addToPool` and `removeFromPool` moved there from `library.ts`) and
+  `Sequence.tsx` (the order and the pool on the set's page, above its
+  properties). The order is the set's slots, each a slot of its own with its
+  one track chosen, so SET7's slots extend the same list. A track's note,
+  playing BPM and playing length are optional fields on its `TrackRef`, so
+  SET5's format stays at version 1, and a playing length is typed as m:ss, a
+  new `parseTrackLength`. The library's selection goes to the end of the
+  order, to a position or to the pool, in the order it was selected. `npm
+  test` runs 55 tests, 8 of them new. Checked with Chrome in `selecta web` and
+  in the browser build under `wrangler dev`: a 30-track set built from the
+  collection XML and filled from its pool, reordered by dragging and by
+  keyboard alone (↑, Home, End, ↓ and a typed position, the focus following
+  the track), the track's own BPM and length shown beside the playing ones,
+  and a repeat flagged "repeat of #5" and only it, all kept through a reload
+  and in the export. No console error, and the CSP is unchanged ([log](#log)).
 
 <a id="set7"></a>
 ### SET7 · Slots and candidates · m
@@ -1723,6 +1739,12 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-30 · SET6** · Done: a set's order, as its slots, each track a slot
+  of its own until SET7, and its pool, filled from the library to the end, a
+  position or the pool, and reordered by dragging and by keyboard alone. A
+  track's playing BPM, playing length and note sit beside its own values, and
+  a repeat is flagged. 55 tests in `npm test`. Checked in both builds with
+  Chrome, the browser build under the deployed headers.
 - **2026-11-30 · SET5** · Done: setcraft's own format, `<name>.setcraft.json`,
   version 1, with export, import, upgrade and refusal of a newer version, and
   the tab's autosave in the same format, so a reload keeps the session and

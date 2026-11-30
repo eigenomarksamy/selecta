@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addToPool, lookup } from "./library.ts";
+import { lookup } from "./library.ts";
+import { addToPool } from "./sequence.ts";
 import { addSet, emptySession, newSet, setProperty, type Env, type Library, type LibraryTrack, type SetcraftSet } from "./model.ts";
 import { exportName, exportSets, FileError, FORMAT_VERSION, importSets, parse, serialize } from "./setcraftFile.ts";
 

@@ -11,19 +11,18 @@ import { clock, plural } from "../format";
 import { href } from "../router";
 import { CAMELOT_KEYS, camelot, readKey } from "./keys.ts";
 import {
-  addToPool,
   FLAG_REASONS,
   loadLibrary,
   queryLibrary,
   summarize,
   trackFlags,
-  type FlagReason,
   type LibraryQuery,
   type Relinked,
   type SortField,
 } from "./library.ts";
 import { displayName, updateSet, type Library, type LibraryTrack, type Session } from "./model.ts";
 import { parseRekordboxXml } from "./rekordboxXml.ts";
+import { addToOrder, addToPool } from "./sequence.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
 import { updateSession, useSession } from "./store.ts";
 
@@ -352,12 +351,15 @@ function TrackRow({ track: t, checked, onToggle }: { track: LibraryTrack; checke
 }
 
 /** A track's flags as badges. Shared with the set page, whose tracks can also be missing from the library. */
-export function Flags({ reasons }: { reasons: (FlagReason | "not in the library")[] }) {
+export function Flags({ reasons }: { reasons: string[] }) {
   if (!reasons.length) return null;
+  // What is wrong with the set (a track it lacks, a track played twice) is red;
+  // what the library lacks about a track is amber.
+  const bad = (r: string) => r === "not in the library" || r.startsWith("repeat");
   return (
     <span className="issue-list">
       {reasons.map((r) => (
-        <span key={r} className={`badge ${r === "not in the library" ? "issue-bad" : "issue-warn"}`}>
+        <span key={r} className={`badge ${bad(r) ? "issue-bad" : "issue-warn"}`}>
           {r}
         </span>
       ))}
@@ -365,6 +367,13 @@ export function Flags({ reasons }: { reasons: (FlagReason | "not in the library"
   );
 }
 
+type Destination = "end" | "position" | "pool";
+
+/**
+ * The selected tracks, in the order they were selected, into a set: at the end
+ * of its order, before a position in it, or into its pool. One track selected
+ * is the "one at a time" way.
+ */
 function SelectionBar({
   library,
   session,
@@ -377,12 +386,17 @@ function SelectionBar({
   onDone: () => void;
 }) {
   const [target, setTarget] = useState("");
+  const [where, setWhere] = useState<Destination>("end");
+  const [position, setPosition] = useState("1");
   const [added, setAdded] = useState<string | null>(null);
   const setId = session.sets.some((s) => s.id === target) ? target : (session.sets[0]?.id ?? "");
   if (selected.size === 0) {
     return added ? <div className="notice">{added}</div> : null;
   }
-  const tracks = library.tracks.filter((t) => selected.has(t.id));
+  const byId = new Map(library.tracks.map((t) => [t.id, t]));
+  const tracks = [...selected].map((id) => byId.get(id)).filter((t): t is LibraryTrack => t !== undefined);
+  const at = Number(position);
+  const positionOk = where !== "position" || (Number.isInteger(at) && at >= 1);
   return (
     <div className="toolbar selection-bar">
       <strong>{plural(selected.size, "track")} selected</strong>
@@ -393,7 +407,7 @@ function SelectionBar({
       ) : (
         <>
           <label className="inline">
-            add to the pool of
+            add to
             <select className="as-is" value={setId} onChange={(e) => setTarget(e.target.value)}>
               {session.sets.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -402,12 +416,41 @@ function SelectionBar({
               ))}
             </select>
           </label>
+          <label className="inline">
+            at
+            <select value={where} onChange={(e) => setWhere(e.target.value as Destination)}>
+              <option value="end">the end of the order</option>
+              <option value="position">a position in the order</option>
+              <option value="pool">the pool</option>
+            </select>
+          </label>
+          {where === "position" && (
+            <input
+              className="position-input"
+              type="number"
+              min={1}
+              aria-label="Position in the order"
+              value={position}
+              onChange={(e) => setPosition(e.target.value)}
+            />
+          )}
           <button
             className="primary"
+            disabled={!positionOk}
             onClick={() => {
               const set = session.sets.find((s) => s.id === setId)!;
-              updateSession((s) => updateSet(s, setId, (x) => addToPool(x, tracks)));
-              setAdded(`Added ${plural(tracks.length, "track")} to the pool of “${displayName(set)}”.`);
+              updateSession((s) =>
+                updateSet(s, setId, (x) =>
+                  where === "pool" ? addToPool(x, tracks) : addToOrder(x, tracks, where === "position" ? at - 1 : undefined),
+                ),
+              );
+              const place =
+                where === "pool"
+                  ? "the pool of"
+                  : where === "position"
+                    ? `position ${Math.min(at, set.slots.length + 1)} of the order of`
+                    : "the end of the order of";
+              setAdded(`Added ${plural(tracks.length, "track")} to ${place} “${displayName(set)}”.`);
               onDone();
             }}
           >

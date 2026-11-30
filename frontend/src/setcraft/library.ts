@@ -270,12 +270,3 @@ export function loadLibrary(session: Session, library: Library): Relinked {
   const { sets, unmatched: _unmatched, ...counts } = matchRefs(session.sets, lookup(library));
   return { session: { ...session, library, sets }, ...counts };
 }
-
-/** Library tracks added to a set's pool, each with its copy. SET6 places them in the set's order. */
-export function addToPool(set: SetcraftSet, tracks: LibraryTrack[]): SetcraftSet {
-  return { ...set, pool: [...set.pool, ...tracks.map((t) => ({ libraryId: t.id, copy: copyOf(t) }))] };
-}
-
-export function removeFromPool(set: SetcraftSet, index: number): SetcraftSet {
-  return { ...set, pool: set.pool.filter((_, i) => i !== index) };
-}

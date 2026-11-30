@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addToPool,
   fold,
   inLibrary,
   loadLibrary,
   lookup,
   queryLibrary,
-  removeFromPool,
   summarize,
   trackFlags,
 } from "./library.ts";
+import { addToPool, removeFromPool } from "./sequence.ts";
 import { addSet, emptySession, newSet, type Env, type Library, type LibraryTrack, type Session } from "./model.ts";
 
 const complete: LibraryTrack = { id: "1", artist: "IULY.B", title: "Amazon Night", bpm: 127, key: "Am", seconds: 412, path: "C:\\Music\\Amazon Night.mp3" };
