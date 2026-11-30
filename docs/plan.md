@@ -85,7 +85,7 @@ still open in each command:
 | --- | --- | --- | --- |
 | `catalog` | partial | The export reads `.mp3` only | None: the `.mp3`-only export is deferred ([Phase 1](#deferred-on-purpose)) |
 | `duplicates` | done | Nothing. Baseline: 158 groups from 3,664 files in 9m12s | — |
-| `rekordbox` | partial | Artists are blank on a run from the local database alone. A USB's `export.pdb` is read since [F6](#f6), in the browser build too since [F9](#f9); its `exportLibrary.db` is not read | None: attaching the USB fills the artists (CLAUDE.md) |
+| `rekordbox` | partial | Artists are blank on a run from the local database alone. A USB's `export.pdb` is read since [F6](#f6), in the browser build too since [F9](#f9); its `exportLibrary.db` is not read. Spotify streaming entries in `master.db` are read as tracks | Artists: none, attaching the USB fills them (CLAUDE.md). Streaming entries: [F10](#f10) |
 | `analyze` | done | Cue points and waveforms are skipped on purpose | — |
 | `quality` | done | Nothing. A USB alone gets its Rekordbox claims from its `export.pdb` since [F6](#f6), in the browser build too since [F9](#f9) | — |
 | `playlist-diff` | done | No saved login in the CLI or `selecta web`. Spotify only serves playlists you own or collaborate on | [S5](#s5). The second is Spotify's rule |
@@ -339,7 +339,8 @@ ticket in this phase needs another.
 F5 was a small, local fix with a check that was already known. F6, an
 `export.pdb` reader, filled the last gap shared by `quality` and `rekordbox`.
 Both are done. F8 and F9 are two bugs F6's work found, added on 2026-11-20,
-and both are done too.
+and both are done too. F10 is a bug SET2's check found, added on 2026-11-30,
+and open.
 Each ticket's check is its *done when*.
 
 <a id="f5"></a>
@@ -446,6 +447,34 @@ Each ticket's check is its *done when*.
   the CSP enforced and no `master.db` picked, `quality --limit 100` matches
   100 of 100 files by path, and `rekordbox --export-csv` is byte-identical to
   native ([log](#log)).
+
+<a id="f10"></a>
+
+### F10 · Spotify streaming entries are read from `master.db` as tracks · s
+
+- **Where:** the content-row loops in `core/rekordbox_db.py` (`load_files`)
+  and `features/rekordbox/reader.py` (`_load_v6_tracks`,
+  `_load_local_master_db`).
+- **Problem:** each skips a row with no `FolderPath` as a streaming entry, but
+  a Spotify track added to the library has one: a `spotify:track:<id>` URI,
+  with its title and artist stored encrypted (`$A7:v1:…`). So `rekordbox
+  --export-csv` on the frozen `master.db` lists 3,803 tracks, 8 of them
+  Spotify's, with the encrypted text as their title and artist, and every
+  `rekordbox` report and `quality`'s Rekordbox rows carry them too. The
+  collection XML the same library exports has the other 3,795 and leaves the
+  8 out ([SET2](#set2)).
+- **Change:** one test in `core/rekordbox_db.py` for a row that names no file,
+  an empty `FolderPath` or a streaming service's URI (a scheme of two or more
+  letters, so a drive letter's `C:` is still a path), used by all three loops.
+  Each command says how many streaming entries it skipped.
+- **Done when:** `rekordbox --export-csv` on the frozen `master.db` lists
+  3,795 tracks, none of them titled `$A7:`, the 3,795 of the developer's
+  collection XML. The harness's quick tier moves only in its two `rekordbox`
+  checks on the frozen `master.db`, recorded with `--update`. The slow tier's
+  fingerprint report still finds 16 groups, and `quality`'s check passes
+  unchanged. [SET3](#set3)'s *done when* quotes the new count.
+- **Needs:** nothing. Before [SET3](#set3), which moves `reader.py` to `core`
+  and checks against the same baselines.
 
 ### Deferred on purpose
 
@@ -1214,7 +1243,8 @@ and archives of sets, and public share links are not planned at all.
   groups by name), and the fingerprint duplicate report on the frozen
   `master.db` (16 groups). `selecta --help` works with no extras installed.
   `CLAUDE.md`'s `core` and `rekordbox` sections say where the readers are.
-- **Needs:** nothing.
+- **Needs:** nothing. After [F10](#f10), whose fix moves the `master.db`
+  counts above.
 
 <a id="set4"></a>
 ### SET4 · `selecta library`: a library from `master.db`, `export.pdb` or a folder · m
@@ -1546,7 +1576,7 @@ foundations are drawn thicker.
 flowchart LR
   subgraph writers["the writers"]
     direction LR
-    P1["Phase 1 · known debt<br/>F5–F7"] -->|"baselines after fixes"| P2["Phase 2 · harness<br/>H5a–H5d"]
+    P1["Phase 1 · known debt<br/>F5–F10"] -->|"baselines after fixes"| P2["Phase 2 · harness<br/>H5a–H5d"]
     P2 -->|"fixtures for writers"| P4["Phase 4 · library manager<br/>L11–L14 and L5"]
     P2 --> P7["Phase 7 · Traktor, Serato<br/>X11, X2"]
     P4 -.->|"playlists, if built"| P7
@@ -1646,6 +1676,11 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-30 · plan** · F10 added as a bug, at the developer's request:
+  SET2's check found that the frozen `master.db`'s 3,803 tracks hold 8 Spotify
+  streaming entries, read as tracks with encrypted titles, because the loaders
+  take only an empty `FolderPath` for a streaming entry. P1, like the rest of
+  Phase 1, and SET3 comes after it.
 - **2026-11-30 · SET2** · Done: a Rekordbox collection XML is setcraft's
   library, read in the tab, with keys read in Camelot, Open Key and musical
   names, every track's missing fields flagged, and a library view that
