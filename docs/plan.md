@@ -1698,7 +1698,7 @@ and archives of sets, and public share links are not planned at all.
 - **Needs:** [SET2](#set2).
 
 <a id="set17"></a>
-### SET17 · The library inside a set, and setcraft on the home page · m
+### SET17 · The library inside a set, and setcraft on the home page · m · *done*
 
 The developer's comments on the first version, after SET12 (2026-11-30):
 building a set means going back and forth between it and the library, with
@@ -1727,6 +1727,23 @@ no way back to the set, and setcraft is not on the home page.
   reads at a phone's width without sideways scrolling, in light and dark.
   `npm run build` and `npm test` pass, and the browser CSP is unchanged.
 - **Needs:** [SET12](#set12).
+- **Result:** done on 2026-11-30, `edd485f`. A set's page has a *Library*
+  section, `LibraryTable` with a `target`: the selection bar adds to that set
+  alone, the filters are the table's own state and stay after each addition,
+  and each track the set holds is badged "in the order" or "in the pool".
+  Without a library the section is the loader. Its link opens
+  `#/sets/library?set=<id>`, with crumbs, a *Back to* button and that set
+  first in the bar. The home page's first card is setcraft's. Checked with
+  headless Edge in `selecta web` and in the browser build under `wrangler dev`
+  (23 checks each), and on selecta.eigenomar.com: the developer's XML,
+  filtered by text, BPM and key (8A, 375 of 3,795), tracks added at the end,
+  at a position and to the pool by keyboard and by mouse, the order and pool
+  updated at once, the filters kept, the library page's default set from a set
+  and from elsewhere, light and dark, and a phone's width. 82 tests. The
+  developer tried it on the live site. Found on the live site: Cloudflare
+  injects an inline script (its JavaScript detections, `/cdn-cgi/challenge-platform/`)
+  into the served `index.html`, which the CSP blocks, so each load logs one
+  console error. A setting of the zone, not selecta's; the CSP is unchanged.
 
 <a id="set18"></a>
 ### SET18 · BPM and key from Rekordbox for a library read from tags · m
@@ -1977,6 +1994,11 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-11-30 · SET17** · Done: a set's page holds the library, so a set is
+  built without leaving it, and the home page leads to setcraft. Checked in
+  both builds and on the live site. Found that Cloudflare injects its
+  JavaScript detections into the live page, which the CSP blocks.
 
 - **2026-11-30 · SET13** · Changed at the developer's request: it also
   imports Rekordbox's playlist `.txt` export, and it is P2.
