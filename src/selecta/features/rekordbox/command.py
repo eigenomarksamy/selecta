@@ -14,8 +14,9 @@ from selecta.core.duplicates import (
 from selecta.core.fingerprint import Fingerprint, compute as compute_fingerprint
 from selecta.core.fpcalc_fetch import borrowed_fpcalc
 from selecta.core.paths import out_dir, resolve_output
+from selecta.core.rekordbox_tracks import load_tracks, resolve_db_path
 from selecta.core.report import ensure_dir, write_csv, write_duplicate_report
-from selecta.features.rekordbox.reader import Track, load_tracks, resolve_db_path
+from selecta.core.track import Track
 
 
 def run(args: argparse.Namespace) -> int:
@@ -27,7 +28,7 @@ def run(args: argparse.Namespace) -> int:
 
     print(f"reading tracks from {db_path}")
     try:
-        tracks = load_tracks(db_path, usb_path=args.usb_path)
+        tracks = load_tracks(db_path, usb_path=args.usb_path, log=print)
     except (FileNotFoundError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

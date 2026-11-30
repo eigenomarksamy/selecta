@@ -149,9 +149,10 @@ extend. What the existing structure already decides for them:
   backs up `master.db` first and refuses to run while Rekordbox holds it open.
 - Serato needs `GEOB` frames written into the audio files themselves. **Nothing
   in selecta modifies an audio file today**; treat that as new ground.
-- The manager will want readers `rekordbox` and `analyze` already have
-  (`reader.py`'s source resolution, `core/anlz.py`). Rule 1 applies: shared
-  pieces move to `core` first, as `core/rekordbox_db.py` did for `quality`.
+- The manager will want readers `rekordbox` and `analyze` already have, and
+  both are in `core`: the source resolution in `core/rekordbox_tracks.py`
+  (moved there by SET3) and `core/anlz.py`. Rule 1 applies to anything else it
+  shares: it moves to `core` first, as `core/rekordbox_db.py` did for `quality`.
 - New dependencies stay extras, behind the handler, per rule 2. `selecta --help`
   must keep working with none of them installed.
 - **`dig` breaks assumptions the local-only features share, so do not model it
@@ -290,7 +291,8 @@ those flags can be typed after the subcommand: pass it straight through to
   - A BPM tag of `0` is read as absent: a placeholder would otherwise satisfy
     `require_bpm` and then compare against nothing.
 - `rekordbox_db.py`: opening a `master.db` (explicit, or the local install's)
-  and walking its content rows, shared by `rekordbox` and `quality`. `load_files`
+  and walking its content rows, shared by `rekordbox_tracks.py`, and through it
+  `rekordbox`, and by `quality`. `load_files`
   converts rows to a plain `RekordboxFile`, Rekordbox's own claims about a file
   (bitrate, sample rate, bit depth, file type, length in whole seconds), where
   0 means "not recorded" and is read as None. Those claims are not always right:
@@ -312,6 +314,24 @@ those flags can be typed after the subcommand: pass it straight through to
   `load_export_files` makes the same `RekordboxFile`s from a USB's own
   `export.pdb` (`pdb.py`), its `/Contents/...` paths made absolute under the
   USB, with no pyrekordbox and nothing to decrypt.
+- `rekordbox_tracks.py`: a Rekordbox library as `Track`s, by four-tier source
+  resolution: an explicit or USB `master.db`, then the **local** Rekordbox
+  `master.db` (preferred even when a USB is given, then scoped to the USB by
+  filename via `_scope_to_usb`), then the USB's own `export.pdb` through
+  `pdb.py` (the analysis exported with the tracks, matched to the USB's files
+  by path; files without a row are read from their tags), then raw ID3 tags.
+  An explicit `db_path` to a `.pdb` is the third tier with that file. **Tier 1
+  is scoped the same way when the explicit `master.db` is a library's rather
+  than the USB's own** (no row points inside `usb_path`), so `--db-path <local
+  master.db> --usb-path D:/` matches tier 2 byte for byte. The browser build
+  depends on it: a picked `master.db` is the only way in there, and its paths
+  mean nothing in a tab. Opening the database is `rekordbox_db.py`'s; what a
+  row becomes (a `Track`) is decided here. It was `features/rekordbox/reader.py`
+  until SET3 moved it, unchanged, so `selecta library` (SET4) and the library
+  manager can read through it. Like the rest of `core` it prints nothing
+  itself: `load_tracks` reports each tier through `log`, and `rekordbox` passes
+  `print`, whose lines the harness reads its counts from, so their text stays
+  as it is.
   **`open_database` is a context manager, and works without sqlcipher3.** With
   it, pyrekordbox opens the file. Without it (always in the browser build, and
   on any platform sqlcipher3 has no wheel for) the file is decrypted into a
@@ -558,19 +578,11 @@ changed.
 **Read-only by design.** Never writes to the USB or the Rekordbox database;
 output goes only to `--output-dir` or `--export-csv`. Preserve this.
 
-- `reader.py`: four-tier source resolution: an explicit or USB `master.db`,
-  then the **local** Rekordbox `master.db` (preferred even when a USB is
-  given, then scoped to the USB by filename via `_scope_to_usb`), then the
-  USB's own `export.pdb` through `core/pdb.py` (the analysis exported with the
-  tracks, matched to the USB's files by path; files without a row are read
-  from their tags), then raw ID3 tags. An explicit `--db-path` to a `.pdb` is
-  the third tier with that file. **Tier 1 is scoped the
-  same way when the explicit `master.db` is a library's rather than the USB's
-  own** (no row points inside `--usb-path`), so `--db-path <local master.db>
-  --usb-path D:/` matches tier 2 byte for byte. The browser build depends on
-  it: a picked `master.db` is the only way in there, and its paths mean nothing
-  in a tab. Opening the database is `core/rekordbox_db.py`'s; what a row becomes
-  (a `Track`) stays here.
+- **Its track readers are `core/rekordbox_tracks.py`'s** (see
+  [`selecta.core`](#selectacore)), since SET3 moved them there so `selecta
+  library` (SET4) can read through them too. This feature calls `load_tracks`
+  with `log=print`, so it prints what each tier did, as it always has.
+  `command.py` is all that is left in the feature besides its parser.
 - Detection lives in `core/duplicates.py` and `core/fingerprint.py`, shared with
   `duplicates`, so a change there affects both. This feature supplies the track
   list and the config (BPM and key required, because a Rekordbox library has

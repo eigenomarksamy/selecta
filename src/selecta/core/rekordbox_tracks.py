@@ -1,34 +1,50 @@
-"""Read tracks from a Rekordbox library.
+"""A Rekordbox library's tracks, from whichever of its sources can be read.
 
-Source resolution order:
-  1. A master.db given directly (--db-path) or sitting on the USB. When it is a
-     library's rather than the USB's own (no row points inside --usb-path),
+In `core` because more than one feature reads a library as `Track`s: the
+`rekordbox` command does, `selecta library` will (plan, SET4), and so will the
+library manager. A feature cannot import a sibling, so the readers moved here
+from `features/rekordbox/` (plan, SET3), unchanged.
+
+Source resolution order, where `db_path` and `usb_path` are what the caller
+was given (`rekordbox`'s `--db-path` and `--usb-path`):
+  1. A master.db given directly (`db_path`) or sitting on the USB. When it is a
+     library's rather than the USB's own (no row points inside `usb_path`),
      it is scoped to the USB by filename, as in 2.
   2. The local Rekordbox master.db (pyrekordbox auto-locates it). This is the
      only source that carries the analyzed BPM and key, so it is preferred even
-     when a USB is supplied. With --usb-path we then restrict the result to the
+     when a USB is supplied. With `usb_path` we then restrict the result to the
      tracks actually on the USB (matched by filename) and merge in any USB files
      missing from the local DB via their ID3 tags.
-  3. The USB's own export.pdb (`core.pdb`), or one given as --db-path: the
+  3. The USB's own export.pdb (`core.pdb`), or one given as `db_path`: the
      analysis Rekordbox exported with the tracks, BPM and key included, for a
      USB with no library behind it. USB files it has no row for are read from
      their tags, as in 2.
   4. ID3 tags from the USB's Contents/ folder (last resort; no analyzed BPM/key).
 
-exportLibrary.db, the newer database beside export.pdb, is not read.
+exportLibrary.db, the newer database beside export.pdb, is not read. Rows of a
+master.db that name no file, streaming entries, are skipped
+(`rekordbox_db.row_file_path`).
 
 Returns plain `Track` dataclasses so the rest of the pipeline doesn't depend on
-pyrekordbox's ORM objects.
+pyrekordbox's ORM objects. What each tier did is reported through `log`, which
+`rekordbox` passes as `print`: the regression harness reads its counts from
+those lines, so their text is part of the command's output.
 """
 from __future__ import annotations
 
 import os
-from typing import Optional
+from typing import Callable, Optional
 
 from selecta.core.pdb import EXPORT_PDB, PdbError, on_disk, read_tracks, usb_root
 from selecta.core.rekordbox_db import iter_content, open_database, row_file_path, skipped_note
 from selecta.core.tags import tracks_from_files
 from selecta.core.track import AUDIO_EXTS as _AUDIO_EXTS, Track, iter_audio_files
+
+Log = Callable[[str], None]
+
+
+def _quiet(_: str) -> None:
+    """The `log` of a caller that passes none."""
 
 
 def resolve_db_path(usb_path: Optional[str], db_path: Optional[str]) -> str:
@@ -39,25 +55,28 @@ def resolve_db_path(usb_path: Optional[str], db_path: Optional[str]) -> str:
     return os.path.normpath(os.path.join(usb_path, "PIONEER", "rekordbox", "master.db"))
 
 
-def load_tracks(db_path: str, *, usb_path: Optional[str] = None) -> list[Track]:
+def load_tracks(db_path: str, *, usb_path: Optional[str] = None,
+                log: Optional[Callable[[str], None]] = None) -> list[Track]:
     """Open the Rekordbox library and return all content rows as Track objects.
 
-    See the module docstring for the source resolution order.
+    See the module docstring for the source resolution order. `log` hears what
+    each tier did; with none, nothing is reported.
     """
+    log = log or _quiet
     db_path = os.path.normpath(db_path)
     usb_root = usb_path or os.path.dirname(os.path.dirname(db_path))
     contents_dir = os.path.normpath(os.path.join(usb_root, "Contents"))
 
     # An export.pdb named by path: tier 3 with that file.
     if db_path.lower().endswith(".pdb"):
-        return _load_pdb_tracks(db_path, usb_path)
+        return _load_pdb_tracks(db_path, usb_path, log)
 
     # 1. A master.db we can open directly (explicit --db-path or one on the USB).
     if db_path.endswith("master.db") and os.path.isfile(db_path):
         try:
-            tracks = _load_v6_tracks(db_path, usb_path)
+            tracks = _load_v6_tracks(db_path, usb_path, log)
         except Exception as e:
-            print(f"master.db at {db_path} failed to load: {e}")
+            log(f"master.db at {db_path} failed to load: {e}")
         else:
             if usb_path and tracks and not _any_under(tracks, usb_path):
                 # A library's master.db named by path (in the browser build the
@@ -65,34 +84,34 @@ def load_tracks(db_path: str, *, usb_path: Optional[str] = None) -> list[Track]:
                 # library's drive, so scope it to the USB as tier 2 does. A
                 # folder without Contents/ is scoped as it is.
                 files_dir = contents_dir if os.path.isdir(contents_dir) else os.path.normpath(usb_path)
-                print(f"using {db_path}'s analysis, scoped to {files_dir}")
-                return _scope_to_usb(tracks, files_dir)
+                log(f"using {db_path}'s analysis, scoped to {files_dir}")
+                return _scope_to_usb(tracks, files_dir, log)
             return tracks
 
     # 2. The local Rekordbox master.db — the only source with analyzed BPM/key.
     try:
-        local_tracks = _load_local_master_db()
+        local_tracks = _load_local_master_db(log)
     except Exception as e:
-        print(f"local Rekordbox master.db unavailable: {e}")
+        log(f"local Rekordbox master.db unavailable: {e}")
     else:
         if usb_path and os.path.isdir(contents_dir):
-            print(f"using local Rekordbox analysis, scoped to USB at {contents_dir}")
-            return _scope_to_usb(local_tracks, contents_dir)
-        print("using local Rekordbox master.db (full library)")
+            log(f"using local Rekordbox analysis, scoped to USB at {contents_dir}")
+            return _scope_to_usb(local_tracks, contents_dir, log)
+        log("using local Rekordbox master.db (full library)")
         return local_tracks
 
     # 3. The USB's own export.pdb: its exported analysis, BPM and key included.
     pdb_path = os.path.join(usb_root, EXPORT_PDB)
     if usb_path and os.path.isfile(pdb_path):
         try:
-            return _load_pdb_tracks(pdb_path, usb_path)
+            return _load_pdb_tracks(pdb_path, usb_path, log)
         except (OSError, PdbError) as e:
-            print(f"export.pdb at {pdb_path} failed to load: {e}")
+            log(f"export.pdb at {pdb_path} failed to load: {e}")
 
     # 4. Last resort: ID3 tags from the USB (no analyzed BPM/key available).
     if os.path.isdir(contents_dir):
-        print(f"falling back to ID3 tags from {contents_dir} (BPM/key will be sparse)")
-        return _load_id3_tracks(contents_dir, usb_root)
+        log(f"falling back to ID3 tags from {contents_dir} (BPM/key will be sparse)")
+        return _load_id3_tracks(contents_dir, usb_root, log)
 
     raise FileNotFoundError(
         f"Could not find a Rekordbox database or Contents folder. "
@@ -100,13 +119,13 @@ def load_tracks(db_path: str, *, usb_path: Optional[str] = None) -> list[Track]:
     )
 
 
-def _load_v6_tracks(db_path: str, usb_path: Optional[str]) -> list[Track]:
+def _load_v6_tracks(db_path: str, usb_path: Optional[str], log: Log) -> list[Track]:
     if not os.path.isfile(db_path):
         raise FileNotFoundError(f"master.db not found at {db_path}")
 
     tracks: list[Track] = []
     skipped = 0
-    with open_database(db_path, log=print) as db:
+    with open_database(db_path, log=log) as db:
         for row in iter_content(db):
             file_path = _resolve_file_path(row, usb_path=usb_path)
             if not file_path:
@@ -124,11 +143,11 @@ def _load_v6_tracks(db_path: str, usb_path: Optional[str]) -> list[Track]:
                 )
             )
     if skipped:
-        print(skipped_note(skipped))
+        log(skipped_note(skipped))
     return tracks
 
 
-def _load_pdb_tracks(pdb_path: str, usb_path: Optional[str]) -> list[Track]:
+def _load_pdb_tracks(pdb_path: str, usb_path: Optional[str], log: Log) -> list[Track]:
     """Every audio file on the USB, with its export.pdb row's analysis where it has one.
 
     Rows are matched to files by path, which is exact here: the database and
@@ -161,18 +180,18 @@ def _load_pdb_tracks(pdb_path: str, usb_path: Optional[str]) -> list[Track]:
             tracks.append(track)
         else:
             unmatched.append(path)
-    print(f"using {pdb_path}: {len(tracks)} USB track(s) with exported analysis, "
+    log(f"using {pdb_path}: {len(tracks)} USB track(s) with exported analysis, "
           f"{len(unmatched)} via ID3 only")
     if unmatched:
-        tracks.extend(tracks_from_files(unmatched, start_idx=len(tracks), log=print))
+        tracks.extend(tracks_from_files(unmatched, start_idx=len(tracks), log=log))
     return tracks
 
 
-def _load_local_master_db() -> list[Track]:
+def _load_local_master_db(log: Log) -> list[Track]:
     """Load every track from the local Rekordbox master.db (auto-located)."""
     tracks: list[Track] = []
     skipped = 0
-    with open_database(log=print) as db:
+    with open_database(log=log) as db:
         for row in iter_content(db):
             folder = row_file_path(row)
             if folder is None:
@@ -190,11 +209,11 @@ def _load_local_master_db() -> list[Track]:
                 )
             )
     if skipped:
-        print(skipped_note(skipped))
+        log(skipped_note(skipped))
     return tracks
 
 
-def _scope_to_usb(local_tracks: list[Track], contents_dir: str) -> list[Track]:
+def _scope_to_usb(local_tracks: list[Track], contents_dir: str, log: Log) -> list[Track]:
     """Restrict local-DB tracks to those present on the USB.
 
     Matches USB audio files to local tracks by filename. Matched tracks keep the
@@ -231,8 +250,8 @@ def _scope_to_usb(local_tracks: list[Track], contents_dir: str) -> list[Track]:
                 unmatched_files.append(usb_file)
 
     if unmatched_files:
-        tracks.extend(tracks_from_files(unmatched_files, start_idx=len(tracks), log=print))
-    print(f"matched {matched} USB track(s) to local analysis, {len(unmatched_files)} via ID3 only")
+        tracks.extend(tracks_from_files(unmatched_files, start_idx=len(tracks), log=log))
+    log(f"matched {matched} USB track(s) to local analysis, {len(unmatched_files)} via ID3 only")
     return tracks
 
 
@@ -242,9 +261,9 @@ def _any_under(tracks: list[Track], root: str) -> bool:
     return any(os.path.normcase(os.path.normpath(t.file_path)).startswith(prefix) for t in tracks)
 
 
-def _load_id3_tracks(contents_dir: str, usb_root: str) -> list[Track]:
+def _load_id3_tracks(contents_dir: str, usb_root: str, log: Log) -> list[Track]:
     """Walk Contents/ and read ID3 tags + duration from audio files."""
-    return tracks_from_files(list(iter_audio_files(contents_dir)), start_idx=0, log=print)
+    return tracks_from_files(list(iter_audio_files(contents_dir)), start_idx=0, log=log)
 
 
 def _get(row, attr: str, default=None):

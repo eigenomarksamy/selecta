@@ -1239,7 +1239,7 @@ and archives of sets, and public share links are not planned at all.
   in light and dark and at a phone's width ([log](#log)).
 
 <a id="set3"></a>
-### SET3 · `rekordbox`'s track readers move to `core` · m
+### SET3 · `rekordbox`'s track readers move to `core` · *done*
 
 - **Change:** [SET4](#set4) needs the readers `rekordbox` has, and a feature
   cannot import a sibling. `features/rekordbox/reader.py`'s source resolution,
@@ -1251,13 +1251,23 @@ and archives of sets, and public share links are not planned at all.
 - **Done when:** the harness's quick tier and its slow tier's `rekordbox`
   check pass after the move, unchanged. They cover `rekordbox --export-csv`
   and `--duplicates-by-name` on the frozen `master.db` (3,795 tracks since
-  [F10](#f10), 4 groups
-  by name) and on the reference clone's own `export.pdb` (3,664 tracks, 137
-  groups by name), and the fingerprint duplicate report on the frozen
+  [F10](#f10), 4 groups by name) and on the reference clone's own `export.pdb`
+  (3,664 tracks, 137 groups by name), and the fingerprint duplicate report on the frozen
   `master.db` (16 groups). `selecta --help` works with no extras installed.
   `CLAUDE.md`'s `core` and `rekordbox` sections say where the readers are.
 - **Needs:** nothing. [F10](#f10), which moved the `master.db` counts above,
   is done.
+- **Result:** `features/rekordbox/reader.py` is `core/rekordbox_tracks.py`,
+  moved with its history, and `rekordbox` imports `load_tracks` and
+  `resolve_db_path` from there and `Track` from `core.track`. What it reads is
+  unchanged. Its prints became a `log` callable, as `core` reports progress, and
+  `rekordbox` passes `print`, so the command's output is too. The quick tier
+  passes 10 of 10 and the slow tier's fingerprint report 1 of 1, every count
+  and hash unchanged: 3,795 tracks and 4 groups by name on the frozen
+  `master.db`, 3,664 and 137 on the clone's `export.pdb`, and 16 groups by
+  fingerprint. In a fresh environment with no extras, `selecta --help` and
+  `selecta rekordbox --help` work, and the USB's `export.pdb` still loads its
+  3,664 tracks ([log](#log)).
 
 <a id="set4"></a>
 ### SET4 · `selecta library`: a library from `master.db`, `export.pdb` or a folder · m
@@ -1689,6 +1699,11 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-30 · SET3** · Done. `rekordbox`'s four-tier source resolution is
+  `core/rekordbox_tracks.py`, so SET4's `selecta library` can read through it
+  without importing a sibling, and it reports through a `log` callable that
+  `rekordbox` passes `print`. The harness's quick tier and slow tier pass
+  unchanged, and `selecta --help` works with no extras installed.
 - **2026-11-30 · F10** · Done. One test in `core.rekordbox_db` for a row that
   names a file, which `quality`'s loop and `rekordbox`'s two ask, skips the
   frozen `master.db`'s 8 Spotify streaming entries, so `rekordbox` loads 3,795
