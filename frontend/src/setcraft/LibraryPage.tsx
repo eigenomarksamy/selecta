@@ -1,0 +1,421 @@
+// Setcraft's library: `#/sets/library`. One library per session, loaded from
+// a Rekordbox collection XML (SET2), searched, sorted and filtered on every
+// field and on its flags, and the place tracks are added to a set's pool from.
+//
+// The XML is read in the tab and stays there: nothing is uploaded, and the
+// browser build's CSP is unchanged. What the library holds is the file's text
+// as written, so every cell of it is `.as-is`.
+import { useEffect, useMemo, useState } from "react";
+import { Empty, ErrorBox } from "../components";
+import { clock, plural } from "../format";
+import { href } from "../router";
+import { CAMELOT_KEYS, camelot, readKey } from "./keys.ts";
+import {
+  addToPool,
+  FLAG_REASONS,
+  loadLibrary,
+  queryLibrary,
+  summarize,
+  trackFlags,
+  type FlagReason,
+  type LibraryQuery,
+  type Relinked,
+  type SortField,
+} from "./library.ts";
+import { displayName, updateSet, type Library, type LibraryTrack, type Session } from "./model.ts";
+import { parseRekordboxXml } from "./rekordboxXml.ts";
+import { updateSession, useSession } from "./store.ts";
+
+const PAGE = 100;
+
+export function LibraryPage() {
+  const session = useSession();
+  const [loaded, setLoaded] = useState<Relinked | null>(null);
+  const library = session.library;
+
+  return (
+    <div className="page library-page">
+      <div className="crumbs">
+        <a href={href("/sets")}>sets</a>
+      </div>
+      <header className="page-head">
+        <h1>
+          Library {library && <span className="muted as-is small">{library.name}</span>}
+        </h1>
+        <p>
+          The tracks your sets are built from. Read from a Rekordbox collection XML in this tab: nothing is uploaded and
+          nothing in the file or the library changes.
+        </p>
+      </header>
+      <LoadLibrary session={session} onLoaded={setLoaded} />
+      {loaded && <LoadedNotice result={loaded} />}
+      {library ? <LibraryTable key={library.name + library.tracks.length} library={library} session={session} /> : (
+        <Empty>No library yet. In Rekordbox, File › Export Collection in xml format, then load the file here.</Empty>
+      )}
+    </div>
+  );
+}
+
+/** The file picker, here and on the sets page. Loading again replaces the library and keeps every set. */
+export function LoadLibrary({ session, onLoaded }: { session: Session; onLoaded?: (r: Relinked) => void }) {
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="field load-library">
+      <label htmlFor="library-file">{session.library ? "Load another library" : "Load a library"}</label>
+      <input
+        id="library-file"
+        type="file"
+        accept=".xml,application/xml,text/xml"
+        disabled={busy}
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          setBusy(true);
+          try {
+            const library = parseRekordboxXml(await file.text(), file.name);
+            let result: Relinked | undefined;
+            updateSession((s) => (result = loadLibrary(s, library)).session);
+            setError(null);
+            if (result) onLoaded?.(result);
+          } catch (err) {
+            setError(err);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      <p className="help">
+        A Rekordbox collection XML. {session.library && "Your sets keep their tracks: each is found again by its id, then by its path."}
+      </p>
+      <ErrorBox error={error} />
+    </div>
+  );
+}
+
+/** What a load read, and what became of the sets' tracks. */
+export function LoadedNotice({ result }: { result: Relinked }) {
+  const library = result.session.library!;
+  const inSets = result.byId + result.byPath + result.missing;
+  return (
+    <div className={result.missing ? "warn-box" : "notice"}>
+      Read {plural(library.tracks.length, "track")} from <span className="as-is">{library.name}</span>.
+      {inSets > 0 && (
+        <>
+          {" "}
+          Of the {plural(inSets, "track")} in your sets, {result.byId.toLocaleString()} found by id
+          {result.byPath > 0 && `, ${result.byPath.toLocaleString()} by path`}
+          {result.missing > 0 && `, and ${result.missing.toLocaleString()} not in this library: they stay in their sets, flagged`}.
+        </>
+      )}
+    </div>
+  );
+}
+
+/** "120" as a number, "" as no bound. */
+function bound(text: string, scale = 1): number | undefined {
+  const n = Number(text.trim().replace(",", "."));
+  return text.trim() === "" || !Number.isFinite(n) ? undefined : n * scale;
+}
+
+const COLUMNS: [SortField, string, string?][] = [
+  ["artist", "Artist"],
+  ["title", "Title"],
+  ["bpm", "BPM", "num"],
+  ["key", "Key"],
+  ["seconds", "Length", "num"],
+  ["flags", "Flags"],
+  ["path", "Path"],
+];
+
+function LibraryTable({ library, session }: { library: Library; session: Session }) {
+  const summary = useMemo(() => summarize(library), [library]);
+  const [typed, setTyped] = useState("");
+  const [text, setText] = useState("");
+  const [bpm, setBpm] = useState(["", ""]);
+  const [minutes, setMinutes] = useState(["", ""]);
+  const [key, setKey] = useState("");
+  const [flag, setFlag] = useState<LibraryQuery["flag"]>(undefined);
+  const [sort, setSort] = useState<SortField | undefined>(undefined);
+  const [desc, setDesc] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setText(typed), 200);
+    return () => window.clearTimeout(t);
+  }, [typed]);
+
+  const query: LibraryQuery = {
+    text,
+    minBpm: bound(bpm[0]),
+    maxBpm: bound(bpm[1]),
+    minSeconds: bound(minutes[0], 60),
+    maxSeconds: bound(minutes[1], 60),
+    key: key || undefined,
+    flag,
+    sort,
+    desc,
+  };
+  const rows = useMemo(
+    () => queryLibrary(library.tracks, query),
+    // The query's fields, not the object, which is new on every render.
+    [library, text, bpm, minutes, key, flag, sort, desc],
+  );
+  useEffect(() => setOffset(0), [rows]);
+
+  const page = rows.slice(offset, offset + PAGE);
+  const end = offset + page.length;
+  const filtered = rows.length !== library.tracks.length;
+  const pick = (f: LibraryQuery["flag"]) => setFlag(flag === f ? undefined : f);
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const allOnPage = page.length > 0 && page.every((t) => selected.has(t.id));
+
+  return (
+    <>
+      <div className="stats">
+        <div className="stat">
+          <strong>{summary.tracks.toLocaleString()}</strong>
+          <span>tracks read</span>
+        </div>
+        <div className="stat">
+          <strong>{summary.flagged.toLocaleString()}</strong>
+          <span>flagged</span>
+        </div>
+      </div>
+      <div className="chips" aria-label="Flags">
+        <button className={`chip ${flag === "any" ? "active" : ""}`} onClick={() => pick("any")}>
+          any flag <span className="chip-count">{summary.flagged.toLocaleString()}</span>
+        </button>
+        {FLAG_REASONS.map((reason) => (
+          <button
+            key={reason}
+            className={`chip warn ${flag === reason ? "active" : ""}`}
+            disabled={summary.byReason[reason] === 0}
+            onClick={() => pick(reason)}
+          >
+            {reason} <span className="chip-count">{summary.byReason[reason].toLocaleString()}</span>
+          </button>
+        ))}
+        <button className={`chip ${flag === "none" ? "active" : ""}`} onClick={() => pick("none")}>
+          no flag <span className="chip-count">{(summary.tracks - summary.flagged).toLocaleString()}</span>
+        </button>
+      </div>
+
+      <div className="toolbar library-filters">
+        <input
+          type="search"
+          aria-label="Search artist, title, key and path"
+          placeholder="Search artist, title, key, path…"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+        <Range label="BPM" value={bpm} onChange={setBpm} />
+        <Range label="Minutes" value={minutes} onChange={setMinutes} />
+        <label className="inline">
+          Key
+          <select value={key} onChange={(e) => setKey(e.target.value)}>
+            <option value="">any</option>
+            {CAMELOT_KEYS.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <SelectionBar library={library} session={session} selected={selected} onDone={() => setSelected(new Set())} />
+
+      <div className="toolbar">
+        <span className="muted">
+          {rows.length
+            ? `${(offset + 1).toLocaleString()}–${end.toLocaleString()} of ${plural(rows.length, "track")}`
+            : "no tracks match"}
+          {filtered && ` (of ${library.tracks.length.toLocaleString()})`}
+        </span>
+        <span className="spacer" />
+        <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
+          ← Prev
+        </button>
+        <button disabled={end >= rows.length} onClick={() => setOffset(offset + PAGE)}>
+          Next →
+        </button>
+      </div>
+
+      <div className="table-scroll">
+        <table className="table library-table">
+          <thead>
+            <tr>
+              <th>
+                <input
+                  type="checkbox"
+                  aria-label="Select this page's tracks"
+                  checked={allOnPage}
+                  onChange={() =>
+                    setSelected((s) => {
+                      const next = new Set(s);
+                      for (const t of page) {
+                        if (allOnPage) next.delete(t.id);
+                        else next.add(t.id);
+                      }
+                      return next;
+                    })
+                  }
+                />
+              </th>
+              {COLUMNS.map(([field, label, cls]) => (
+                <th
+                  key={field}
+                  className={`sortable ${cls ?? ""}`}
+                  aria-sort={sort === field ? (desc ? "descending" : "ascending") : "none"}
+                  onClick={() => {
+                    if (sort === field) setDesc(!desc);
+                    else {
+                      setSort(field);
+                      setDesc(false);
+                    }
+                  }}
+                >
+                  {label}
+                  {sort === field ? (desc ? " ↓" : " ↑") : ""}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {page.map((t, i) => (
+              <TrackRow key={`${offset + i}:${t.id}`} track={t} checked={selected.has(t.id)} onToggle={() => toggle(t.id)} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function Range({ label, value, onChange }: { label: string; value: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <span className="range">
+      {label}
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label={`${label} from`}
+        placeholder="from"
+        value={value[0]}
+        onChange={(e) => onChange([e.target.value, value[1]])}
+      />
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label={`${label} to`}
+        placeholder="to"
+        value={value[1]}
+        onChange={(e) => onChange([value[0], e.target.value])}
+      />
+    </span>
+  );
+}
+
+function TrackRow({ track: t, checked, onToggle }: { track: LibraryTrack; checked: boolean; onToggle: () => void }) {
+  const key = t.key === undefined ? null : readKey(t.key);
+  return (
+    <tr>
+      <td>
+        <input type="checkbox" aria-label={`Select ${t.title ?? t.id}`} checked={checked} onChange={onToggle} />
+      </td>
+      <td className="as-is">{t.artist}</td>
+      <td className="as-is">{t.title}</td>
+      <td className="num">{t.bpm?.toFixed(2)}</td>
+      <td className="as-is nowrap" title={key ? camelot(key) : undefined}>
+        {t.key}
+      </td>
+      <td className="num">{clock(t.seconds)}</td>
+      <td>
+        <Flags reasons={trackFlags(t)} />
+      </td>
+      <td className="as-is path-cell" title={t.path}>
+        {t.path}
+      </td>
+    </tr>
+  );
+}
+
+/** A track's flags as badges. Shared with the set page, whose tracks can also be missing from the library. */
+export function Flags({ reasons }: { reasons: (FlagReason | "not in the library")[] }) {
+  if (!reasons.length) return null;
+  return (
+    <span className="issue-list">
+      {reasons.map((r) => (
+        <span key={r} className={`badge ${r === "not in the library" ? "issue-bad" : "issue-warn"}`}>
+          {r}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function SelectionBar({
+  library,
+  session,
+  selected,
+  onDone,
+}: {
+  library: Library;
+  session: Session;
+  selected: Set<string>;
+  onDone: () => void;
+}) {
+  const [target, setTarget] = useState("");
+  const [added, setAdded] = useState<string | null>(null);
+  const setId = session.sets.some((s) => s.id === target) ? target : (session.sets[0]?.id ?? "");
+  if (selected.size === 0) {
+    return added ? <div className="notice">{added}</div> : null;
+  }
+  const tracks = library.tracks.filter((t) => selected.has(t.id));
+  return (
+    <div className="toolbar selection-bar">
+      <strong>{plural(selected.size, "track")} selected</strong>
+      {session.sets.length === 0 ? (
+        <span className="muted">
+          <a href={href("/sets")}>Make a set</a> to add them to.
+        </span>
+      ) : (
+        <>
+          <label className="inline">
+            add to the pool of
+            <select className="as-is" value={setId} onChange={(e) => setTarget(e.target.value)}>
+              {session.sets.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {displayName(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="primary"
+            onClick={() => {
+              const set = session.sets.find((s) => s.id === setId)!;
+              updateSession((s) => updateSet(s, setId, (x) => addToPool(x, tracks)));
+              setAdded(`Added ${plural(tracks.length, "track")} to the pool of “${displayName(set)}”.`);
+              onDone();
+            }}
+          >
+            Add
+          </button>
+        </>
+      )}
+      <button className="ghost" onClick={onDone}>
+        Clear selection
+      </button>
+    </div>
+  );
+}

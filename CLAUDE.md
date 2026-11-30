@@ -1167,7 +1167,43 @@ deploys, so each ticket ships as it is done, and the last of them adds the entry
   cannot decode it.
 - **What the user wrote is shown `.as-is`**: names, styles, genres, a medium in
   their own words, notes. The page lowercases its own text; the user's keeps its
-  case, as the library's will.
+  case, and so does the library's.
+- **The library is a Rekordbox collection XML read in the tab** (SET2,
+  `rekordboxXml.ts`), at `#/sets/library`. `DOMParser` parses it, and the walk
+  over the elements takes anything with a tag name, attributes and children,
+  because Node has no `DOMParser` and the tests drive the walk with plain
+  objects. Only the `TRACK`s directly under `COLLECTION` are tracks; the ones
+  under `PLAYLISTS` are references. A blank attribute is an absent field, and a
+  BPM or length of 0 is Rekordbox's "not analysed", absent too. **`Location` is
+  decoded by hand, never with `new URL`**: Rekordbox leaves `#` and `+`
+  unescaped in a file name (`Register #02.mp3`), and a URL parser cuts the path
+  at the `#`. A drive path comes out with backslashes, `C:\…`, as Windows
+  writes it.
+- **Keys are read, never rewritten** (`keys.ts`): Camelot (`8A`), Open Key
+  (`1m`) and musical names (`Am`, `Dbm`, `C#m`, `A minor`) all read into a
+  Camelot position for the checks, and the library's text is what shows. A
+  short minor is a lowercase `m` only, so `AM`, major to some tools and minor
+  to others, is refused, like anything else none of the three reads.
+- **A flag is worked out, never stored** (`library.ts`): no artist, no title,
+  no BPM, no key, a key nothing reads, no length. So a library is exactly what
+  was read, and a set's copy exactly what was added. Loading a library again
+  replaces it and keeps every set: each set track is found again by id, then by
+  path (one kind of slash, and no case on a drive path), and one the new
+  library lacks stays, shown from its copy and flagged "not in the library".
+  A copy is never refreshed from the new library.
+- **A set's pool takes tracks from the library** (SET2, ahead of SET6, so a set
+  could hold a track to check against a reload): select them in the library
+  and add them, and remove one from the set's page. SET6 places them in the
+  set's order.
+
+**Verified** (SET2, 2026-11-30) with Chrome through `playwright-core`, in
+`selecta web` and in the browser build under `wrangler dev`: the developer's
+collection XML, 3,795 `TRACK`s, loads in about 0.3 s as 3,795 tracks, 15
+flagged (5 no artist, 10 no BPM), and every key reads. The frozen `master.db`'s
+3,803 are those 3,795 and 8 Spotify streaming entries, which the XML leaves out
+(plan, SET2). Titles with accents and capitals show as written, the key filter
+finds 375 in 8A as the XML has, and a set track the library is loaded again
+without stays, flagged. 34 tests in `npm test`.
 
 **Verified** (SET1, 2026-11-29) with Chrome through `playwright-core`, in
 `selecta web` and in the browser build under `wrangler dev`, which serves the
@@ -1175,7 +1211,7 @@ deployed `_headers`: two sets side by side, every property set and cleared, an
 unnamed set named by its creation time, a duplicate edited without changing its
 source, a deleted set gone, the artwork painted on 100% of its canvas, no CSP
 violation and no console error, in light and dark and at a phone's width
-without sideways scrolling. 14 tests in `npm test`.
+without sideways scrolling. 14 tests in `npm test` then.
 
 ### conventions
 

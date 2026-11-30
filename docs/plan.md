@@ -104,8 +104,9 @@ rbxport integration, genre enrichment and `selecta dig`. They are designed in
 the README's [Ideas](../README.md#ideas--not-implemented) section, and none has
 any code yet. Setcraft, a part of the page for composing DJ sets, is planned in
 [the SET lane](#the-set-lane-setcraft). Its area, model and a set's properties
-exist since [SET1](#set1), at `#/sets`, out of the sidebar until its first
-version is complete.
+exist since [SET1](#set1), and a library from a Rekordbox XML since
+[SET2](#set2), at `#/sets`, out of the sidebar until its first version is
+complete.
 
 ## Rules every phase keeps
 
@@ -1149,7 +1150,7 @@ and archives of sets, and public share links are not planned at all.
   error, in light and dark and at a phone's width ([log](#log)).
 
 <a id="set2"></a>
-### SET2 · A library from a Rekordbox XML · m
+### SET2 · A library from a Rekordbox XML · *done*
 
 - **Change:** a Rekordbox collection XML (*File › Export Collection in xml
   format*) becomes the session's library, read in the page with `DOMParser`.
@@ -1172,6 +1173,29 @@ and archives of sets, and public share links are not planned at all.
   capitalisation included. After loading the library again without one of a
   set's tracks, the set still shows that track, flagged.
 - **Needs:** [SET1](#set1).
+- **Result:** `frontend/src/setcraft/`: `keys.ts`, `rekordboxXml.ts`,
+  `library.ts` and `LibraryPage.tsx`, at `#/sets/library`, with the library's
+  summary and a file picker on `#/sets`. `npm test` runs 34 tests, 20 of them
+  new. The developer's collection XML, 3,795 `TRACK`s in its `COLLECTION`,
+  loads in about 0.3 s and reads as 3,795 tracks, 15 flagged: 5 with no artist
+  and 10 with no BPM. Every key reads, all in musical names. The 8 tracks the
+  frozen `master.db` has beyond it (3,803) are Spotify streaming entries, whose
+  `FolderPath` is a `spotify:track:` URI and whose title and artist the
+  database holds encrypted; Rekordbox leaves them out of the XML, and the other
+  3,795 match one for one on title, BPM and length. Three findings. Rekordbox
+  leaves `#` and `+` unescaped in a `Location` (10 paths hold a `#`), so the path
+  is decoded by hand, since a URL parser cuts it at the `#`. Node has no
+  `DOMParser`, so the page parses and the walk over the elements is a plain
+  function the tests drive with objects. And the *done when* needs a set holding
+  a track before [SET6](#set6), so selected library tracks can be added to a
+  set's pool, and removed from it; SET6 still places them in the set's order.
+  Checked with Chrome in `selecta web` and in the browser build under `wrangler
+  dev`, which serves the deployed headers: the counts above, by reason, 23
+  titles with accents or capitals shown as written, the key, flag, BPM and sort
+  controls against counts taken from the XML (8A: 375), and a set whose track
+  the library loaded again without it still shows it, flagged, and unflags it
+  when the full library is loaded once more. No CSP violation or console error,
+  in light and dark and at a phone's width ([log](#log)).
 
 <a id="set3"></a>
 ### SET3 · `rekordbox`'s track readers move to `core` · m
@@ -1622,6 +1646,15 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-30 · SET2** · Done: a Rekordbox collection XML is setcraft's
+  library, read in the tab, with keys read in Camelot, Open Key and musical
+  names, every track's missing fields flagged, and a library view that
+  searches, sorts and filters. The developer's XML reads as 3,795 tracks, 15
+  flagged; the frozen `master.db`'s 8 more are Spotify streaming entries the XML
+  leaves out. Loading a library again keeps every set, matching by id, then by
+  path, and flags what it lacks. Tracks can be added to a set's pool ahead of
+  SET6. 34 tests in `npm test`. Checked in both builds with Chrome, the browser
+  build under the deployed headers.
 - **2026-11-29 · SET1** · Done: setcraft's area at `#/sets`, with no sidebar
   entry yet, its model as plain data, a set's properties, and `npm test`,
   selecta's first unit tests (14). The artwork is drawn on a canvas, because the

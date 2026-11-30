@@ -1,20 +1,25 @@
-// Setcraft's area: `#/sets`, the session's sets side by side, and
-// `#/sets/<id>`, one set's properties.
+// Setcraft's area: `#/sets`, the session's library and its sets side by side,
+// `#/sets/<id>`, one set's properties and pool, and `#/sets/library`, the
+// library itself (LibraryPage.tsx).
 //
 // The first part of the page that is not a view of a command's report: it
 // keeps its own data (store.ts), and its logic is in plain modules beside it
-// (model.ts, duration.ts, artwork.ts) that `npm test` checks. It has no
-// sidebar entry until setcraft's first version is complete (plan, the SET
-// lane), so it is reached by typing `#/sets`.
+// (model.ts, duration.ts, artwork.ts, keys.ts, library.ts, rekordboxXml.ts)
+// that `npm test` checks. It has no sidebar entry until setcraft's first
+// version is complete (plan, the SET lane), so it is reached by typing `#/sets`.
 //
-// What the user typed is shown `.as-is`: the page's own text is lowercase,
-// and a set's name, styles and notes are the user's, kept as written.
-import { useEffect, useState, type ReactNode } from "react";
+// What the user typed and what the library read are shown `.as-is`: the
+// page's own text is lowercase, and a set's name, styles and notes are the
+// user's, and a track's title, artist and key the library's, kept as written.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Empty, ErrorBox } from "../components";
+import { clock, plural } from "../format";
 import { href, navigate } from "../router";
 import { Artwork } from "./Artwork.tsx";
 import { readArtwork } from "./artwork.ts";
 import { formatLength, parseLength } from "./duration.ts";
+import { Flags, LibraryPage, LoadedNotice, LoadLibrary } from "./LibraryPage.tsx";
+import { FLAG_REASONS, inLibrary, lookup, removeFromPool, summarize, trackFlags, type Relinked } from "./library.ts";
 import {
   addEntry,
   addSet,
@@ -28,7 +33,9 @@ import {
   removeEntry,
   setProperty,
   updateSet,
+  type Library,
   type RecordingStatus,
+  type Session,
   type SetcraftSet,
   type SetProperties,
 } from "./model.ts";
@@ -36,7 +43,9 @@ import { updateSession, useSession } from "./store.ts";
 
 export function SetsPage({ setId }: { setId?: string }) {
   const session = useSession();
-  if (setId === undefined) return <SetList sets={session.sets} />;
+  if (setId === undefined) return <SetList session={session} />;
+  // A set's id is a UUID, so it is never "library".
+  if (setId === "library") return <LibraryPage />;
   const set = findSet(session, setId);
   if (!set) {
     return (
@@ -51,7 +60,7 @@ export function SetsPage({ setId }: { setId?: string }) {
     );
   }
   // Keyed, so moving to another set (a duplicate opens its copy) starts its fields afresh.
-  return <SetEditor key={set.id} set={set} />;
+  return <SetEditor key={set.id} set={set} library={session.library} />;
 }
 
 function createSet() {
@@ -60,7 +69,8 @@ function createSet() {
   navigate(`/sets/${set.id}`);
 }
 
-function SetList({ sets }: { sets: SetcraftSet[] }) {
+function SetList({ session }: { session: Session }) {
+  const sets = session.sets;
   return (
     <div className="page">
       <header className="page-head">
@@ -68,6 +78,8 @@ function SetList({ sets }: { sets: SetcraftSet[] }) {
         <p>Compose, check and document DJ sets. Each set keeps its own properties; nothing here changes a file.</p>
         <p className="muted">Sets last as long as this tab.</p>
       </header>
+      <LibraryCard session={session} />
+      <h2>Sets</h2>
       <div className="toolbar">
         <button className="primary" onClick={createSet}>
           New set
@@ -83,6 +95,44 @@ function SetList({ sets }: { sets: SetcraftSet[] }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** The session's library: what it read and flagged, or how to load one. */
+function LibraryCard({ session }: { session: Session }) {
+  const library = session.library;
+  const summary = useMemo(() => (library ? summarize(library) : null), [library]);
+  const [loaded, setLoaded] = useState<Relinked | null>(null);
+  return (
+    <section className="library-card">
+      <h2>Library</h2>
+      {library && summary ? (
+        <div className="card library-summary">
+          <span>
+            <a href={href("/sets/library")} className="as-is">
+              {library.name}
+            </a>
+          </span>
+          <span>
+            {plural(summary.tracks, "track")} read, {summary.flagged.toLocaleString()} flagged
+            {summary.flagged > 0 && ":"}
+          </span>
+          {summary.flagged > 0 && (
+            <ul className="plain-list small">
+              {FLAG_REASONS.filter((r) => summary.byReason[r] > 0).map((r) => (
+                <li key={r}>
+                  {r}: {summary.byReason[r].toLocaleString()}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <p className="muted">No library yet. Load a Rekordbox collection XML to build sets from its tracks.</p>
+      )}
+      {loaded && <LoadedNotice result={loaded} />}
+      <LoadLibrary session={session} onLoaded={setLoaded} />
+    </section>
   );
 }
 
@@ -109,7 +159,7 @@ function SetCard({ set }: { set: SetcraftSet }) {
   );
 }
 
-function SetEditor({ set }: { set: SetcraftSet }) {
+function SetEditor({ set, library }: { set: SetcraftSet; library: Library | null }) {
   const p = set.properties;
   const change = (edit: (s: SetcraftSet) => SetcraftSet) => updateSession((s) => updateSet(s, set.id, edit));
   const put = <K extends keyof SetProperties>(key: K, value: SetProperties[K] | undefined) =>
@@ -227,7 +277,72 @@ function SetEditor({ set }: { set: SetcraftSet }) {
         <TextArea id="set-intention" label="Creative intention" value={p.intention} onChange={text("intention")} />
         <TextArea id="set-notes" label="Notes" value={p.notes} onChange={text("notes")} />
       </div>
+
+      <Pool set={set} library={library} onRemove={(i) => change((s) => removeFromPool(s, i))} />
     </div>
+  );
+}
+
+/**
+ * The set's pool: its tracks as it copied them, each flagged with what it
+ * lacks and, when the library no longer has it, with that. Added from the
+ * library; SET6 places them in the set's order.
+ */
+function Pool({ set, library, onRemove }: { set: SetcraftSet; library: Library | null; onRemove: (index: number) => void }) {
+  const found = useMemo(() => lookup(library), [library]);
+  return (
+    <section className="pool">
+      <h2>Pool</h2>
+      {set.pool.length === 0 ? (
+        <p className="muted">
+          No tracks yet. Select them in the <a href={href("/sets/library")}>library</a> and add them to this set.
+        </p>
+      ) : (
+        <div className="table-scroll">
+          <table className="table pool-table">
+            <thead>
+              <tr>
+                <th>Artist</th>
+                <th>Title</th>
+                <th className="num">BPM</th>
+                <th>Key</th>
+                <th className="num">Length</th>
+                <th>Flags</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {set.pool.map((ref, i) => {
+                const c = ref.copy;
+                const missing = !inLibrary(ref, found);
+                return (
+                  <tr key={`${i}:${ref.libraryId}`} className={missing ? "missing" : ""}>
+                    <td className="as-is">{c.artist}</td>
+                    <td className="as-is">{c.title}</td>
+                    <td className="num">{c.bpm?.toFixed(2)}</td>
+                    <td className="as-is nowrap">{c.key}</td>
+                    <td className="num">{clock(c.seconds)}</td>
+                    <td>
+                      <Flags reasons={[...(missing ? (["not in the library"] as const) : []), ...trackFlags(c)]} />
+                    </td>
+                    <td>
+                      <button
+                        className="ghost small"
+                        aria-label={`Remove ${c.title ?? ref.libraryId} from the pool`}
+                        title="Remove from the pool"
+                        onClick={() => onRemove(i)}
+                      >
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
