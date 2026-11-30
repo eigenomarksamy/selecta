@@ -63,7 +63,7 @@ work found.
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
 3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, C4, DOC2,
 SCM2 and MIG2 are P2, and C5 is P3. SET1–SET6 and SET12, setcraft's first version,
-are P2, and the rest of the SET lane is P3. A priority set in the Project
+are P2, and so is SET17, the developer's comments on it. The rest of the SET lane is P3. A priority set in the Project
 overrides this.
 
 **Adding work.** A new ticket takes the next number in its lane. A split ticket
@@ -109,8 +109,10 @@ any code yet. Setcraft, a part of the page for composing DJ sets, is planned in
 exist since [SET1](#set1), a library from a Rekordbox XML since
 [SET2](#set2), and from `master.db`, `export.pdb` or a folder through
 `selecta library` since [SET4](#set4), its own format with the tab's autosave
-since [SET5](#set5), and a set's order and pool since [SET6](#set6), at
-`#/sets`, out of the sidebar until its first version is complete.
+since [SET5](#set5), a set's order and pool since [SET6](#set6), and its
+exports as text, `.m3u8` and HTML since [SET12](#set12), which completed its
+first version on 2026-11-30 and gave it its sidebar entry, **Sets**.
+[SET17](#set17) takes the developer's comments on moving around it.
 
 ## Rules every phase keeps
 
@@ -1156,7 +1158,7 @@ order their needs allow.
 deploys, so each ticket ships as it is done, but the sidebar has no entry for
 setcraft until the first version is complete: the area is reached by typing
 `#/sets`. The last of SET1–SET6 and SET12 to be done adds the entry, and its
-*done when* includes it.
+*done when* includes it. SET12 added it on 2026-11-30.
 
 **Later, and not tickets:** generating a set automatically, optimising its
 order, harmonic strategies beyond Camelot's conventional moves, objectives to
@@ -1511,7 +1513,7 @@ and archives of sets, and public share links are not planned at all.
 - **Needs:** [SET8](#set8).
 
 <a id="set12"></a>
-### SET12 · Export: plain text, `.m3u8` and HTML · m
+### SET12 · Export: plain text, `.m3u8` and HTML · m · *done*
 
 - **Change:** three exports of the set's chosen tracks, in its order, with the
   library's text as written. None writes to the library. Empty slots are left
@@ -1534,6 +1536,22 @@ and archives of sets, and public share links are not planned at all.
   spaced hyphen. The HTML opens offline and shows the artwork. The browser CSP
   is unchanged.
 - **Needs:** [SET6](#set6). After [W17](#w17).
+- **Result:** `setExports.ts`, with its tests, and an *Export* section under a
+  set's order (`SetExport.tsx`), whose choices are kept in the set's
+  `settings.export`. W17's formatter moved to `frontend/src/trackList.ts`, and
+  `npm test` now runs every `src/**/*.test.ts`: 82 tests. A placeholder is
+  `(empty slot)` and the slot's note. The `.m3u8` is LF with no BOM, `-1` for
+  an unknown length, and downloads nothing until every tab folder is given. The
+  HTML loads nothing, takes the artwork only as a base64 PNG, JPEG, WebP or GIF,
+  and is not previewed in the page, whose CSP refuses a `data:` image. Checked
+  with headless Edge in `selecta web` and in the browser build under `wrangler
+  dev`, on a 20-track set from the developer's XML (3,795 tracks): each export
+  copied and downloaded as shown, the folder question, the choices through a
+  reload, the HTML offline with its artwork, a phone's width, and no console
+  error or CSP violation. The developer imported both `.m3u8`s into Rekordbox,
+  the XML's and one from a folder in a tab: each became a playlist in the
+  set's order and added no track. The sidebar's **Sets** came with it, which
+  completed the first version. `_headers` didn't change.
 
 <a id="set13"></a>
 ### SET13 · Import sets from text, `.m3u8` and Rekordbox playlists · m
@@ -1596,6 +1614,35 @@ and archives of sets, and public share links are not planned at all.
   seeks, in a tab after picking its folder. Tests cover the path matching, with
   accented names and a tail two files share.
 - **Needs:** [SET2](#set2).
+
+<a id="set17"></a>
+### SET17 · Between a set and the library, and setcraft on the home page · s
+
+The developer's comments on the first version, after SET12 (2026-11-30).
+
+- **Change:** the set page and the library lead to each other, and the home
+  page leads to both.
+  - **From a set to the library:** an *Add from the library* button by the
+    order's and the pool's headings, there whatever the set holds. Today the
+    only links are in the empty order's and the empty pool's text, so a set
+    with tracks has none.
+  - **In the library, for that set:** opened from a set, the library knows it
+    (`#/sets/library?set=<id>`): the crumbs read *sets / <set> / library*, a
+    *Back to <set>* button sits at the top, the selection bar adds to that set
+    by default, to the pool when the button was the pool's, and the notice
+    after *Add* links back too. Opened from elsewhere, it is as it is now.
+  - **Back where you were:** going back to the set scrolls to the section the
+    library was opened from, the order or the pool, as `?section=` does on the
+    Spotify setup page.
+  - **The home page:** a setcraft card beside the commands, in both builds,
+    leading to **Sets**.
+- **Done when:** in both builds, from a set with tracks, the library opens
+  from the order and from the pool, tracks added there land in that set without
+  choosing it, and *Back to <set>* returns to the section it left, all by
+  keyboard too. The home page's card opens **Sets**. A library opened from the
+  sidebar's **Sets** page still lets the user choose the set. `npm run build`
+  and `npm test` pass, and the browser CSP is unchanged.
+- **Needs:** [SET12](#set12).
 
 ## Ecosystem standards
 
@@ -1779,6 +1826,15 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-11-30 · SET12** · Done: a set's order exports as plain text, `.m3u8`
+  and one self-contained HTML document, and setcraft has its sidebar entry,
+  which completes its first version. Both `.m3u8`s, from the developer's XML
+  and from a folder in a tab, imported into Rekordbox as playlists in order
+  with no track added. The CSP is unchanged.
+- **2026-11-30 · SET17** · Added: the developer's comments on the first
+  version, a way between a set and the library both ways, and setcraft on the
+  home page.
 
 - **2026-11-30 · W17** · Done: a `playlist-export` CSV opens under a bar that
   copies its tracks as `Artist - Track` or `Track - Artist` lines, in the
