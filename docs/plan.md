@@ -63,7 +63,7 @@ work found.
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
 3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, W25, C4, DOC2,
 SCM2 and MIG2 are P2, and C5 is P3. SET1–SET6 and SET12, setcraft's first version,
-are P2, and so are SET17 and SET18, the developer's comments on it. The rest of the SET lane is P3, SET19 included. A priority set in the Project
+are P2, and so are SET17 and SET18, the developer's comments on it, and SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`. The rest of the SET lane is P3, SET19 included. A priority set in the Project
 overrides this.
 
 **Adding work.** A new ticket takes the next number in its lane. A split ticket
@@ -1631,13 +1631,26 @@ and archives of sets, and public share links are not planned at all.
   artist and title, ignoring case and spacing. **`.m3u8`:** matched by path,
   then by its `#EXTINF` line. **Rekordbox XML:** the playlists under
   `PLAYLISTS` in the XML SET2 loaded, each imported as a set, matched by
-  `TrackID`. Lines that match no track, or more than one, are listed. The user
+  `TrackID`. **Rekordbox's playlist `.txt`:** the file Rekordbox writes when
+  a playlist is exported to a file, told from plain text by its header row.
+  It is UTF-16 with a byte-order mark and CRLF lines, or UTF-8, and
+  tab-separated, with the columns Rekordbox's browser was showing, such as
+  `#`, `Artwork`, `Track Title`, `Artist`, `Genre`, `BPM`, `Time`, `Key` and
+  `Comments`, so each column is found by its name, and one it does not know is
+  ignored. A `Location` column is matched by path first; without one, a row is
+  matched by artist, title and length (`Time`, m:ss), with BPM and key only
+  settling a near-tie. The set keeps the file's order and takes its name. Lines
+  that match no track, or more than one, are listed. The user
   picks the library track or keeps the line as a placeholder, which is
-  flagged. SET5's imports use the same list.
+  flagged, and a placeholder from a Rekordbox `.txt` keeps the row's own
+  title, artist, BPM, key and length. SET5's imports use the same list.
 - **Done when:** fixture sets in each format import with their order kept, and
   their unmatched and ambiguous lines can be resolved by hand. A set exported
-  by SET12 as text and as `.m3u8` imports back to the same tracks. Tests cover
-  the text parser and each matching step.
+  by SET12 as text and as `.m3u8` imports back to the same tracks. The
+  developer's 15-track Rekordbox `.txt` export imports in its order against
+  the collection XML. Tests cover the text parser, the Rekordbox `.txt`
+  reader, with a UTF-16 file and one whose columns are in another order, and
+  each matching step.
 - **Needs:** [SET2](#set2), [SET6](#set6).
 
 <a id="set14"></a>
@@ -1964,6 +1977,9 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-11-30 · SET13** · Changed at the developer's request: it also
+  imports Rekordbox's playlist `.txt` export, and it is P2.
 
 - **2026-11-30 · W25, D7** · Added, from the developer's request: the page's
   work, setcraft and the reports, saved as one `.selecta` snapshot and opened
