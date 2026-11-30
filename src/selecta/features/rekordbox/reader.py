@@ -26,7 +26,7 @@ import os
 from typing import Optional
 
 from selecta.core.pdb import EXPORT_PDB, PdbError, on_disk, read_tracks, usb_root
-from selecta.core.rekordbox_db import iter_content, open_database
+from selecta.core.rekordbox_db import iter_content, open_database, row_file_path, skipped_note
 from selecta.core.tags import tracks_from_files
 from selecta.core.track import AUDIO_EXTS as _AUDIO_EXTS, Track, iter_audio_files
 
@@ -105,10 +105,12 @@ def _load_v6_tracks(db_path: str, usb_path: Optional[str]) -> list[Track]:
         raise FileNotFoundError(f"master.db not found at {db_path}")
 
     tracks: list[Track] = []
+    skipped = 0
     with open_database(db_path, log=print) as db:
         for row in iter_content(db):
             file_path = _resolve_file_path(row, usb_path=usb_path)
             if not file_path:
+                skipped += 1
                 continue
             tracks.append(
                 Track(
@@ -121,6 +123,8 @@ def _load_v6_tracks(db_path: str, usb_path: Optional[str]) -> list[Track]:
                     duration_seconds=_duration_v6(row),
                 )
             )
+    if skipped:
+        print(skipped_note(skipped))
     return tracks
 
 
@@ -167,10 +171,12 @@ def _load_pdb_tracks(pdb_path: str, usb_path: Optional[str]) -> list[Track]:
 def _load_local_master_db() -> list[Track]:
     """Load every track from the local Rekordbox master.db (auto-located)."""
     tracks: list[Track] = []
+    skipped = 0
     with open_database(log=print) as db:
         for row in iter_content(db):
-            folder = _get(row, "FolderPath") or ""
-            if not folder:
+            folder = row_file_path(row)
+            if folder is None:
+                skipped += 1
                 continue
             tracks.append(
                 Track(
@@ -183,6 +189,8 @@ def _load_local_master_db() -> list[Track]:
                     duration_seconds=_duration_v6(row),
                 )
             )
+    if skipped:
+        print(skipped_note(skipped))
     return tracks
 
 
@@ -281,8 +289,8 @@ def _duration_v6(row) -> Optional[float]:
 
 
 def _resolve_file_path(row, *, usb_path: Optional[str]) -> Optional[str]:
-    folder = _get(row, "FolderPath") or ""
-    if not folder:
+    folder = row_file_path(row)
+    if folder is None:
         return None
     if usb_path and folder.startswith("/"):
         return os.path.normpath(os.path.join(usb_path, folder.lstrip("/")))

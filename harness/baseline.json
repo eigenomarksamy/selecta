@@ -33,7 +33,7 @@
           "sidecar": "3107ab7db74808be466c5b7f2f5f7e05059e6b11bda6b87fc7bc2772b65f3d15"
         }
       },
-      "taken": "2026-11-29"
+      "taken": "2026-11-30"
     },
     "catalog --missing-metadata": {
       "tier": "quick",
@@ -50,7 +50,7 @@
           "report": "6321f80306261c993df684df9d509c55b9e0fb03748244e5cc41e169bef8f531"
         }
       },
-      "taken": "2026-11-29"
+      "taken": "2026-11-30"
     },
     "analyze": {
       "tier": "quick",
@@ -73,21 +73,21 @@
           "analysis.json": "ef56607905865dc385b8c7392ed2973392762af21afa27546670a0f08f1450c2"
         }
       },
-      "taken": "2026-11-29"
+      "taken": "2026-11-30"
     },
     "rekordbox --export-csv": {
       "tier": "quick",
       "exit": 0,
       "counts": {
-        "tracks": 3803,
-        "loaded": 3803
+        "tracks": 3795,
+        "loaded": 3795
       },
       "reports": {
         "win32": {
-          "tracks.csv": "7df56b4d8652fe68d1fda0d9cbff3e5b638f4d52751f7ba85661663a595d4c94"
+          "tracks.csv": "3d1e1ec77191432b4df434ca07817eea582d63e20250eef5ac0dcfeca17af34a"
         }
       },
-      "taken": "2026-11-29"
+      "taken": "2026-11-30"
     },
     "playlist-diff self-playlist": {
       "tier": "quick",
@@ -104,7 +104,7 @@
           "matched": "72629f7da346b77568716ad8ed5d6c75c58ad50e26f9c2e3356fbe5c54f1ac57"
         }
       },
-      "taken": "2026-11-29"
+      "taken": "2026-11-30"
     },
     "quality --limit 40": {
       "tier": "quick",
@@ -120,7 +120,7 @@
           "report": "774c999ff5c3700795c99e325e65b11c55b0f6950b48a5b8ce346e5e881c6fb0"
         }
       },
-      "taken": "2026-11-29"
+      "taken": "2026-11-30"
     },
     "playlist-diff synthetic": {
       "tier": "quick",
@@ -137,13 +137,13 @@
           "matched": "0eca954451d1a9247fcd15955dc3422ed97cb2276a9f65d1576386258f0c1382"
         }
       },
-      "taken": "2026-11-29"
+      "taken": "2026-11-30"
     },
     "rekordbox --duplicates-by-name": {
       "tier": "quick",
       "exit": 0,
       "counts": {
-        "loaded": 3803,
+        "loaded": 3795,
         "groups": 4
       },
       "reports": {
@@ -152,7 +152,7 @@
           "duplicates.json": "e2616afbb9800e882f18b1bcfcad454a9eec27c710ecea74555bc49682230b20"
         }
       },
-      "taken": "2026-11-29"
+      "taken": "2026-11-30"
     },
     "rekordbox --export-csv on the USB": {
       "tier": "quick",
@@ -168,7 +168,7 @@
           "tracks.csv": "8a48603507cab3bbdbe5131e8ee5716ed2933585ae5f259f767bc4db589ad20b"
         }
       },
-      "taken": "2026-11-29"
+      "taken": "2026-11-30"
     },
     "rekordbox --duplicates-by-name on the USB": {
       "tier": "quick",
@@ -185,13 +185,13 @@
           "duplicates.json": "33b9cd1cefc7022bb0578c2f0b4e8a5a8c03ccda9f8e3344f5c31ac2d07eec05"
         }
       },
-      "taken": "2026-11-29"
+      "taken": "2026-11-30"
     },
     "rekordbox fingerprint duplicates": {
       "tier": "slow",
       "exit": 0,
       "counts": {
-        "loaded": 3803,
+        "loaded": 3795,
         "groups": 16,
         "confirmed_pairs": 16,
         "candidate_pairs": 368
@@ -202,7 +202,7 @@
           "duplicates.json": "7bc4ec32267e1fed7f3d91ded142404bc0aa47c6a437a6bda3bfb5fcb03a0a97"
         }
       },
-      "taken": "2026-11-29"
+      "taken": "2026-11-30"
     }
   }
 }

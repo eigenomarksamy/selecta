@@ -85,7 +85,7 @@ still open in each command:
 | --- | --- | --- | --- |
 | `catalog` | partial | The export reads `.mp3` only | None: the `.mp3`-only export is deferred ([Phase 1](#deferred-on-purpose)) |
 | `duplicates` | done | Nothing. Baseline: 158 groups from 3,664 files in 9m12s | — |
-| `rekordbox` | partial | Artists are blank on a run from the local database alone. A USB's `export.pdb` is read since [F6](#f6), in the browser build too since [F9](#f9); its `exportLibrary.db` is not read. Spotify streaming entries in `master.db` are read as tracks | Artists: none, attaching the USB fills them (CLAUDE.md). Streaming entries: [F10](#f10) |
+| `rekordbox` | partial | Artists are blank on a run from the local database alone. A USB's `export.pdb` is read since [F6](#f6), in the browser build too since [F9](#f9); its `exportLibrary.db` is not read. Streaming entries in `master.db` are skipped since [F10](#f10) | None: attaching the USB fills the artists (CLAUDE.md) |
 | `analyze` | done | Cue points and waveforms are skipped on purpose | — |
 | `quality` | done | Nothing. A USB alone gets its Rekordbox claims from its `export.pdb` since [F6](#f6), in the browser build too since [F9](#f9) | — |
 | `playlist-diff` | done | No saved login in the CLI or `selecta web`. Spotify only serves playlists you own or collaborate on | [S5](#s5). The second is Spotify's rule |
@@ -340,7 +340,7 @@ F5 was a small, local fix with a check that was already known. F6, an
 `export.pdb` reader, filled the last gap shared by `quality` and `rekordbox`.
 Both are done. F8 and F9 are two bugs F6's work found, added on 2026-11-20,
 and both are done too. F10 is a bug SET2's check found, added on 2026-11-30,
-and open.
+and done the same day.
 Each ticket's check is its *done when*.
 
 <a id="f5"></a>
@@ -450,7 +450,7 @@ Each ticket's check is its *done when*.
 
 <a id="f10"></a>
 
-### F10 · Spotify streaming entries are read from `master.db` as tracks · s
+### F10 · Spotify streaming entries are read from `master.db` as tracks · *done*
 
 - **Where:** the content-row loops in `core/rekordbox_db.py` (`load_files`)
   and `features/rekordbox/reader.py` (`_load_v6_tracks`,
@@ -475,6 +475,18 @@ Each ticket's check is its *done when*.
   unchanged. [SET3](#set3)'s *done when* quotes the new count.
 - **Needs:** nothing. Before [SET3](#set3), which moves `reader.py` to `core`
   and checks against the same baselines.
+- **Result:** `core.rekordbox_db.row_file_path` is the one test, and
+  `load_files`, `_load_v6_tracks` and `_load_local_master_db` all ask it, so
+  `rekordbox`'s two loops no longer read `FolderPath` themselves. A loop that
+  skips rows prints `skipped 8 row(s) naming no file: streaming entries, such as
+  Spotify's`. `rekordbox --export-csv` on the frozen `master.db` lists 3,795
+  tracks, none titled `$A7:`, and they match the collection XML's 3,795 one for
+  one on title, BPM and length. The quick tier moved only in its two frozen
+  `master.db` checks: 3,803 to 3,795 loaded, and the export's hash, while the
+  name report kept its 4 groups and its hash. The slow tier's fingerprint report
+  kept its 16 groups, its pairs and its hash, and moved only in the count
+  loaded. Both were recorded with `--update`, and the quick tier passes again on
+  the new baseline ([log](#log)).
 
 ### Deferred on purpose
 
@@ -513,7 +525,7 @@ git-ignored settings file, and the clone and the fixtures stay out of git.
 
 | Tier | Runs | Fails when | Native time (measured) |
 | --- | --- | --- | --- |
-| Quick | `catalog` with a backslash path, `catalog --missing-metadata`, `analyze`, `rekordbox --export-csv` on the frozen `master.db`, `playlist-diff` against the self-playlist and the synthetic playlist, `quality --limit 40` | A hash changes. The audit is not `is_valid: True`. A synthetic row comes out other than its `expected`. A count moves off its baseline: 36 tracks missing metadata, 3,655 beat grids, 3,646 tracks with phrases, 76,118 phrases, 0 unknown labels, 3,803 exported tracks, the playlists' outcomes, and the sample's 10 flagged | 2–2.5 min in all: `catalog` 9–10 s, `--missing-metadata` 5 s, `analyze` 54–62 s, `rekordbox` 2 s, each `playlist-diff` 6–12 s, `quality` 28–34 s, on 3,664–3,665 tracks (the sample on 40) |
+| Quick | `catalog` with a backslash path, `catalog --missing-metadata`, `analyze`, `rekordbox --export-csv` on the frozen `master.db`, `playlist-diff` against the self-playlist and the synthetic playlist, `quality --limit 40` | A hash changes. The audit is not `is_valid: True`. A synthetic row comes out other than its `expected`. A count moves off its baseline: 36 tracks missing metadata, 3,655 beat grids, 3,646 tracks with phrases, 76,118 phrases, 0 unknown labels, 3,795 exported tracks, the playlists' outcomes, and the sample's 10 flagged | 2–2.5 min in all: `catalog` 9–10 s, `--missing-metadata` 5 s, `analyze` 54–62 s, `rekordbox` 2 s, each `playlist-diff` 6–12 s, `quality` 28–34 s, on 3,664–3,665 tracks (the sample on 40) |
 | Slow | `duplicates`, `quality --limit 100` | The count moves off 158 groups, 178 confirmed pairs or 64,157 candidate pairs. The 100-track `quality` CSV is not identical | 9m12s on 3,664 tracks; about 2m15s on 100 tracks at 8 jobs |
 | Full | `quality` on the whole clone | The count moves off 484 flagged tracks or off the per-kind counts | 52m20s warm on 3,664 tracks |
 | Browser | The `puppeteer-core` driver, committed, against `wrangler dev` | A report differs from native once paths are mapped | `catalog` 21 s, `analyze` 85–88 s, on the reference USB |
@@ -1238,13 +1250,14 @@ and archives of sets, and public share links are not planned at all.
   same move.
 - **Done when:** the harness's quick tier and its slow tier's `rekordbox`
   check pass after the move, unchanged. They cover `rekordbox --export-csv`
-  and `--duplicates-by-name` on the frozen `master.db` (3,803 tracks, 4 groups
+  and `--duplicates-by-name` on the frozen `master.db` (3,795 tracks since
+  [F10](#f10), 4 groups
   by name) and on the reference clone's own `export.pdb` (3,664 tracks, 137
   groups by name), and the fingerprint duplicate report on the frozen
   `master.db` (16 groups). `selecta --help` works with no extras installed.
   `CLAUDE.md`'s `core` and `rekordbox` sections say where the readers are.
-- **Needs:** nothing. After [F10](#f10), whose fix moves the `master.db`
-  counts above.
+- **Needs:** nothing. [F10](#f10), which moved the `master.db` counts above,
+  is done.
 
 <a id="set4"></a>
 ### SET4 · `selecta library`: a library from `master.db`, `export.pdb` or a folder · m
@@ -1676,6 +1689,12 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-11-30 · F10** · Done. One test in `core.rekordbox_db` for a row that
+  names a file, which `quality`'s loop and `rekordbox`'s two ask, skips the
+  frozen `master.db`'s 8 Spotify streaming entries, so `rekordbox` loads 3,795
+  tracks, the collection XML's 3,795. The harness moved only in its three
+  frozen `master.db` checks, every duplicate group unchanged, and the new
+  counts were recorded with `--update`. SET3's *done when* quotes them.
 - **2026-11-30 · plan** · F10 added as a bug, at the developer's request:
   SET2's check found that the frozen `master.db`'s 3,803 tracks hold 8 Spotify
   streaming entries, read as tracks with encrypted titles, because the loaders

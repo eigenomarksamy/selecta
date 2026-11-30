@@ -21,6 +21,7 @@ decrypted copy (`open_database`), which is no less read-only for the original.
 from __future__ import annotations
 
 import os
+import re
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Callable, Iterator, Optional
@@ -151,11 +152,37 @@ def iter_content(db) -> Iterator:
     raise RuntimeError("Unrecognized pyrekordbox v6 API.")
 
 
+#: A streaming service's URI where a file's path would be. Rekordbox stores a
+#: Spotify track added to the library as `spotify:track:<id>`, with its title
+#: and artist encrypted (`$A7:v1:…`), and other services take the same form. A
+#: scheme of two or more letters, so a drive letter's `C:` is still a path.
+_STREAMING_URI = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]+:")
+
+
+def row_file_path(row) -> Optional[str]:
+    """The file a content row names, as the database stores it, or None for a row that names none.
+
+    A row names no file when its `FolderPath` is empty or a streaming
+    service's URI: a streaming entry, with nothing on disk to read, compare or
+    list as a track. Every loop over `master.db`'s rows asks this, so none of
+    them takes a URI for a path (plan, F10).
+    """
+    folder = getattr(row, "FolderPath", None) or ""
+    if not folder or _STREAMING_URI.match(folder):
+        return None
+    return folder
+
+
+def skipped_note(skipped: int) -> str:
+    """What a loop that skipped rows naming no file prints about them."""
+    return f"skipped {skipped} row(s) naming no file: streaming entries, such as Spotify's"
+
+
 def load_files(db_path: Optional[str] = None, *, log: Optional[Callable[[str], None]] = None) -> list[RekordboxFile]:
     """One `RekordboxFile` per content row that names a file.
 
-    Rows without a `FolderPath` are skipped: they are streaming entries, with
-    no file on disk to compare anything against.
+    Rows that name none (`row_file_path`) are skipped: they are streaming
+    entries, with no file on disk to compare anything against.
     """
     try:
         from pyrekordbox.db6.tables import FileType
@@ -163,10 +190,12 @@ def load_files(db_path: Optional[str] = None, *, log: Optional[Callable[[str], N
         FileType = None
 
     files: list[RekordboxFile] = []
+    skipped = 0
     with open_database(db_path, log=log) as db:
         for row in iter_content(db):
-            folder = getattr(row, "FolderPath", None) or ""
-            if not folder:
+            folder = row_file_path(row)
+            if folder is None:
+                skipped += 1
                 continue
             files.append(
                 RekordboxFile(
@@ -179,6 +208,8 @@ def load_files(db_path: Optional[str] = None, *, log: Optional[Callable[[str], N
                     duration_seconds=_positive(getattr(row, "Length", None)),
                 )
             )
+    if skipped and log:
+        log(skipped_note(skipped))
     return files
 
 

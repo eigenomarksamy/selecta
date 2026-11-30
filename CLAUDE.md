@@ -294,8 +294,15 @@ those flags can be typed after the subcommand: pass it straight through to
   converts rows to a plain `RekordboxFile`, Rekordbox's own claims about a file
   (bitrate, sample rate, bit depth, file type, length in whole seconds), where
   0 means "not recorded" and is read as None. Those claims are not always right:
-  54 rows of the local library list a ~130 kbps VBR mp3 as 32 kbps. Rows with
-  no `FolderPath` are streaming entries and skipped. Read-only.
+  54 rows of the local library list a ~130 kbps VBR mp3 as 32 kbps.
+  **`row_file_path` is the one test for a row that names a file**, which every
+  loop over `master.db`'s rows asks, `rekordbox`'s two included: a row whose
+  `FolderPath` is empty or a streaming service's URI names none and is skipped,
+  and the loop prints how many it skipped. A Spotify track added to the library
+  is such a row, `spotify:track:<id>` with its title and artist encrypted
+  (`$A7:v1:…`), so an empty `FolderPath` alone does not catch it (plan, F10). A
+  URI is a scheme of two or more letters, so a drive letter's `C:` stays a
+  path. Read-only.
   **pyrekordbox is bounded below 0.5** (`pyproject.toml`): 0.5.0 replaced
   `pyrekordbox.db6`, which `open_database` uses, with `masterdb`, and the
   browser build pins 0.4.4. With 0.5 installed anyway, `open_database` raises
@@ -584,9 +591,10 @@ fallback into play and fills them in.
 492 tracks fingerprinted, 6 groups; the report is byte-identical with fpcalc on
 PATH and with a borrowed one. `--export-csv` and `--duplicates-by-name` are
 byte-identical between runs on the same inputs. The library has grown since.
-The harness's frozen copy, taken 2026-11-29, holds 3,803 tracks: 368 candidate
-pairs, 606 tracks fingerprinted, 16 confirmed pairs and 16 groups in 2m10s,
-byte-identical between runs, and 4 groups by name. On the reference clone's own
+The harness's frozen copy, taken 2026-11-29, holds 3,803 rows, 8 of them
+Spotify streaming entries, so 3,795 tracks load (F10, 2026-11-30): 368
+candidate pairs, 606 tracks fingerprinted, 16 confirmed pairs and 16 groups in
+about 1m40s, byte-identical between runs, and 4 groups by name. On the reference clone's own
 `export.pdb`, 3,664 tracks load (3,586 with exported analysis, 78 by ID3 only),
 with 137 groups by name.
 
@@ -1200,8 +1208,8 @@ deploys, so each ticket ships as it is done, and the last of them adds the entry
 `selecta web` and in the browser build under `wrangler dev`: the developer's
 collection XML, 3,795 `TRACK`s, loads in about 0.3 s as 3,795 tracks, 15
 flagged (5 no artist, 10 no BPM), and every key reads. The frozen `master.db`'s
-3,803 are those 3,795 and 8 Spotify streaming entries, which the XML leaves out
-(plan, SET2). Titles with accents and capitals show as written, the key filter
+3,803 rows are those 3,795 and 8 Spotify streaming entries, which the XML leaves
+out, and which `rekordbox` skips too since F10. Titles with accents and capitals show as written, the key filter
 finds 375 in 8A as the XML has, and a set track the library is loaded again
 without stays, flagged. 34 tests in `npm test`.
 
