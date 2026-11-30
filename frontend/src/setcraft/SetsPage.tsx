@@ -1,6 +1,8 @@
 // Setcraft's area: `#/sets`, the session's library and its sets side by side,
-// `#/sets/<id>`, one set's properties and pool, and `#/sets/library`, the
-// library itself (LibraryPage.tsx).
+// `#/sets/<id>`, one set's order, pool, library, exports and properties, and
+// `#/sets/library`, the library itself (LibraryPage.tsx). A set's page holds
+// the library's table, adding to that set alone (SET17), so a set is built
+// without leaving it.
 //
 // The first part of the page that is not a view of a command's report: it
 // keeps its own data (store.ts), and its logic is in plain modules beside it
@@ -19,7 +21,7 @@ import { Artwork } from "./Artwork.tsx";
 import { readArtwork } from "./artwork.ts";
 import { formatLength, parseLength } from "./duration.ts";
 import { downloadText } from "./download.ts";
-import { LibraryPage, LoadedNotice, LoadLibrary } from "./LibraryPage.tsx";
+import { LibraryPage, LibraryTable, LoadedNotice, LoadLibrary } from "./LibraryPage.tsx";
 import { FLAG_REASONS, summarize, type Relinked } from "./library.ts";
 import {
   addEntry,
@@ -34,7 +36,6 @@ import {
   removeEntry,
   setProperty,
   updateSet,
-  type Library,
   type RecordingStatus,
   type Session,
   type SetcraftSet,
@@ -46,11 +47,11 @@ import { Sequence } from "./Sequence.tsx";
 import { SetExport } from "./SetExport.tsx";
 import { updateSession, useSession } from "./store.ts";
 
-export function SetsPage({ setId }: { setId?: string }) {
+export function SetsPage({ setId, fromSet }: { setId?: string; fromSet?: string }) {
   const session = useSession();
   if (setId === undefined) return <SetList session={session} />;
   // A set's id is a UUID, so it is never "library".
-  if (setId === "library") return <LibraryPage />;
+  if (setId === "library") return <LibraryPage fromSet={fromSet} />;
   const set = findSet(session, setId);
   if (!set) {
     return (
@@ -65,7 +66,40 @@ export function SetsPage({ setId }: { setId?: string }) {
     );
   }
   // Keyed, so moving to another set (a duplicate opens its copy) starts its fields afresh.
-  return <SetEditor key={set.id} set={set} library={session.library} />;
+  return <SetEditor key={set.id} set={set} session={session} />;
+}
+
+/**
+ * The library inside a set's page (SET17): the library page's table, adding
+ * to this set alone, so tracks go into the order or the pool without leaving
+ * it, and its search and filters stay as they were after each addition.
+ * Without a library, the loader the sets page has.
+ */
+function SetLibrary({ set, session }: { set: SetcraftSet; session: Session }) {
+  const library = session.library;
+  const [loaded, setLoaded] = useState<Relinked | null>(null);
+  return (
+    <section className="set-library" id="set-library">
+      <h2>
+        Library {library && <span className="muted small as-is">{library.name}</span>}
+      </h2>
+      {library ? (
+        <>
+          <p className="help">
+            Select tracks and add them to this set's order or pool. A track already in the set is marked.{" "}
+            <a href={href("/sets/library", { set: set.id })}>Open the library on its own page</a>.
+          </p>
+          {loaded && <LoadedNotice result={loaded} />}
+          <LibraryTable key={library.name + library.tracks.length} library={library} session={session} target={set} />
+        </>
+      ) : (
+        <>
+          <p className="help">No library in this tab yet. Load one to add its tracks to this set.</p>
+          <LoadLibrary session={session} onLoaded={setLoaded} />
+        </>
+      )}
+    </section>
+  );
 }
 
 function createSet() {
@@ -259,7 +293,8 @@ function SetCard({ set }: { set: SetcraftSet }) {
   );
 }
 
-function SetEditor({ set, library }: { set: SetcraftSet; library: Library | null }) {
+function SetEditor({ set, session }: { set: SetcraftSet; session: Session }) {
+  const library = session.library;
   const p = set.properties;
   const change = (edit: (s: SetcraftSet) => SetcraftSet) => updateSession((s) => updateSet(s, set.id, edit));
   const put = <K extends keyof SetProperties>(key: K, value: SetProperties[K] | undefined) =>
@@ -306,6 +341,8 @@ function SetEditor({ set, library }: { set: SetcraftSet; library: Library | null
       </header>
 
       <Sequence set={set} library={library} change={change} />
+
+      <SetLibrary set={set} session={session} />
 
       <SetExport set={set} change={change} />
 

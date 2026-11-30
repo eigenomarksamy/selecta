@@ -1,7 +1,10 @@
 // Setcraft's library: `#/sets/library`. One library per session, loaded from
 // a Rekordbox collection XML (SET2) or a `selecta library` report (SET4),
 // searched, sorted and filtered on every field and on its flags, and the
-// place tracks are added to a set's pool from.
+// place tracks are added to a set from. Its table is also a set's own
+// *Library* section (SET17, SetsPage.tsx), where it adds to that set alone, so
+// a set is built without leaving it. Opened from that section, the page knows
+// the set (`#/sets/library?set=<id>`), adds to it by default, and leads back.
 //
 // The XML is read in the tab and stays there, and a report is one the page
 // already lists: nothing is uploaded, and the browser build's CSP is
@@ -23,24 +26,41 @@ import {
   type Relinked,
   type SortField,
 } from "./library.ts";
-import { displayName, updateSet, type Library, type LibraryTrack, type Session } from "./model.ts";
+import { displayName, findSet, updateSet, type Library, type LibraryTrack, type Session, type SetcraftSet } from "./model.ts";
 import { isLibraryReport, parseLibraryFile, readSelectaLibrary } from "./selectaLibrary.ts";
-import { addToOrder, addToPool } from "./sequence.ts";
+import { addToOrder, addToPool, chosenRef } from "./sequence.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
 import { updateSession, useSession } from "./store.ts";
 
 const PAGE = 100;
 
-export function LibraryPage() {
+export function LibraryPage({ fromSet }: { fromSet?: string }) {
   const session = useSession();
   const [loaded, setLoaded] = useState<Relinked | null>(null);
   const library = session.library;
+  // The set whose *Library* section opened this page, while the tab still has it.
+  const from = fromSet === undefined ? undefined : findSet(session, fromSet);
 
   return (
     <div className="page library-page">
       <div className="crumbs">
         <a href={href("/sets")}>sets</a>
+        {from && (
+          <>
+            {" / "}
+            <a className="as-is" href={href(`/sets/${from.id}`)}>
+              {displayName(from)}
+            </a>
+          </>
+        )}
       </div>
+      {from && (
+        <div className="toolbar">
+          <a className="button" href={href(`/sets/${from.id}`)}>
+            ← Back to <span className="as-is">{displayName(from)}</span>
+          </a>
+        </div>
+      )}
       <header className="page-head">
         <h1>
           Library {library && <span className="muted as-is small">{library.name}</span>}
@@ -54,7 +74,9 @@ export function LibraryPage() {
       <SaveNotice />
       <LoadLibrary session={session} onLoaded={setLoaded} />
       {loaded && <LoadedNotice result={loaded} />}
-      {library ? <LibraryTable key={library.name + library.tracks.length} library={library} session={session} /> : (
+      {library ? (
+        <LibraryTable key={library.name + library.tracks.length} library={library} session={session} preferred={from?.id} />
+      ) : (
         <Empty>
           No library yet. In Rekordbox, File › Export Collection in xml format, then load the file here. Or run{" "}
           <a href={href("/run/library")}>library</a> on a master.db, a USB or a folder, and open what it read.
@@ -177,8 +199,25 @@ const COLUMNS: [SortField, string, string?][] = [
   ["path", "Path"],
 ];
 
-function LibraryTable({ library, session }: { library: Library; session: Session }) {
+/**
+ * The library's tracks, searched, filtered, sorted and paged, with a selection
+ * that goes into a set. With `target`, a set's own *Library* section: the
+ * selection goes into that set alone, and its tracks are marked. Otherwise the
+ * library page, where the user picks the set, `preferred` first.
+ */
+export function LibraryTable({
+  library,
+  session,
+  target,
+  preferred,
+}: {
+  library: Library;
+  session: Session;
+  target?: SetcraftSet;
+  preferred?: string;
+}) {
   const summary = useMemo(() => summarize(library), [library]);
+  const inSet = useMemo(() => (target ? idsIn(target) : null), [target]);
   const [typed, setTyped] = useState("");
   const [text, setText] = useState("");
   const [bpm, setBpm] = useState(["", ""]);
@@ -228,16 +267,18 @@ function LibraryTable({ library, session }: { library: Library; session: Session
 
   return (
     <>
-      <div className="stats">
-        <div className="stat">
-          <strong>{summary.tracks.toLocaleString()}</strong>
-          <span>tracks read</span>
+      {!target && (
+        <div className="stats">
+          <div className="stat">
+            <strong>{summary.tracks.toLocaleString()}</strong>
+            <span>tracks read</span>
+          </div>
+          <div className="stat">
+            <strong>{summary.flagged.toLocaleString()}</strong>
+            <span>flagged</span>
+          </div>
         </div>
-        <div className="stat">
-          <strong>{summary.flagged.toLocaleString()}</strong>
-          <span>flagged</span>
-        </div>
-      </div>
+      )}
       <div className="chips" aria-label="Flags">
         <button className={`chip ${flag === "any" ? "active" : ""}`} onClick={() => pick("any")}>
           any flag <span className="chip-count">{summary.flagged.toLocaleString()}</span>
@@ -280,7 +321,14 @@ function LibraryTable({ library, session }: { library: Library; session: Session
         </label>
       </div>
 
-      <SelectionBar library={library} session={session} selected={selected} onDone={() => setSelected(new Set())} />
+      <SelectionBar
+        library={library}
+        session={session}
+        target={target}
+        preferred={preferred}
+        selected={selected}
+        onDone={() => setSelected(new Set())}
+      />
 
       <div className="toolbar">
         <span className="muted">
@@ -340,7 +388,13 @@ function LibraryTable({ library, session }: { library: Library; session: Session
           </thead>
           <tbody>
             {page.map((t, i) => (
-              <TrackRow key={`${offset + i}:${t.id}`} track={t} checked={selected.has(t.id)} onToggle={() => toggle(t.id)} />
+              <TrackRow
+                key={`${offset + i}:${t.id}`}
+                track={t}
+                checked={selected.has(t.id)}
+                inSet={inSet?.get(t.id)}
+                onToggle={() => toggle(t.id)}
+              />
             ))}
           </tbody>
         </table>
@@ -373,7 +427,28 @@ function Range({ label, value, onChange }: { label: string; value: string[]; onC
   );
 }
 
-function TrackRow({ track: t, checked, onToggle }: { track: LibraryTrack; checked: boolean; onToggle: () => void }) {
+/** Where each library track is in a set: "order" or "pool", the order winning when it is in both. */
+function idsIn(set: SetcraftSet): Map<string, "order" | "pool"> {
+  const where = new Map<string, "order" | "pool">();
+  for (const ref of set.pool) where.set(ref.libraryId, "pool");
+  for (const slot of set.slots) {
+    const ref = chosenRef(slot);
+    if (ref) where.set(ref.libraryId, "order");
+  }
+  return where;
+}
+
+function TrackRow({
+  track: t,
+  checked,
+  inSet,
+  onToggle,
+}: {
+  track: LibraryTrack;
+  checked: boolean;
+  inSet?: "order" | "pool";
+  onToggle: () => void;
+}) {
   const key = t.key === undefined ? null : readKey(t.key);
   return (
     <tr>
@@ -388,6 +463,7 @@ function TrackRow({ track: t, checked, onToggle }: { track: LibraryTrack; checke
       </td>
       <td className="num">{clock(t.seconds)}</td>
       <td>
+        {inSet && <span className="badge in-set">in the {inSet}</span>}
         <Flags reasons={trackFlags(t)} />
       </td>
       <td className="as-is path-cell" title={t.path}>
@@ -424,15 +500,20 @@ type Destination = "end" | "position" | "pool";
 function SelectionBar({
   library,
   session,
+  target: fixed,
+  preferred,
   selected,
   onDone,
 }: {
   library: Library;
   session: Session;
+  /** The one set this bar adds to, in a set's own *Library* section. */
+  target?: SetcraftSet;
+  preferred?: string;
   selected: Set<string>;
   onDone: () => void;
 }) {
-  const [target, setTarget] = useState("");
+  const [target, setTarget] = useState(fixed?.id ?? preferred ?? "");
   const [where, setWhere] = useState<Destination>("end");
   const [position, setPosition] = useState("1");
   const [added, setAdded] = useState<string | null>(null);
@@ -447,24 +528,26 @@ function SelectionBar({
   return (
     <div className="toolbar selection-bar">
       <strong>{plural(selected.size, "track")} selected</strong>
-      {session.sets.length === 0 ? (
+      {!fixed && session.sets.length === 0 ? (
         <span className="muted">
           <a href={href("/sets")}>Make a set</a> to add them to.
         </span>
       ) : (
         <>
+          {!fixed && (
+            <label className="inline">
+              add to
+              <select className="as-is" value={setId} onChange={(e) => setTarget(e.target.value)}>
+                {session.sets.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {displayName(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="inline">
-            add to
-            <select className="as-is" value={setId} onChange={(e) => setTarget(e.target.value)}>
-              {session.sets.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {displayName(s)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="inline">
-            at
+            {fixed ? "add to" : "at"}
             <select value={where} onChange={(e) => setWhere(e.target.value as Destination)}>
               <option value="end">the end of the order</option>
               <option value="position">a position in the order</option>

@@ -13,7 +13,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { Empty } from "../components";
 import { clock, plural } from "../format";
-import { href } from "../router";
 import { parseTrackLength } from "./duration.ts";
 import { Flags } from "./LibraryPage.tsx";
 import { inLibrary, lookup, trackFlags, type Lookup } from "./library.ts";
@@ -119,8 +118,7 @@ function Order({ set, found, change }: { set: SetcraftSet; found: Lookup; change
           onDrop={() => drop(0)}
         >
           <Empty>
-            No tracks in the order yet. Add them from the <a href={href("/sets/library")}>library</a>, or from the pool
-            below.
+            No tracks in the order yet. Add them from the pool or from the library, both below.
           </Empty>
         </div>
       ) : (
@@ -243,8 +241,8 @@ function Pool({ set, found, change }: { set: SetcraftSet; found: Lookup; change:
       </h2>
       {set.pool.length === 0 ? (
         <p className="muted">
-          Tracks held for this set but not yet placed. Add them from the <a href={href("/sets/library")}>library</a>, or
-          drop a track from the order here.
+          Tracks held for this set but not yet placed. Add them from the library below, or drop a track from the order
+          here.
         </p>
       ) : (
         <div className="table-scroll">

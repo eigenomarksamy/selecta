@@ -1319,7 +1319,8 @@ added the entry.
   which is the free-form way to build a set and the only one so far, so SET7
   builds on the same list. The pool holds tracks not yet placed. The library
   adds its selection, in the order it was selected, to the end of the order,
-  before a position or to the pool; a pool track goes into the order the same
+  before a position or to the pool (from a set's own *Library* section, below,
+  or from `#/sets/library`, where the set is chosen); a pool track goes into the order the same
   ways; a track goes back to the pool or out of the set. **Every move works by
   mouse and by keyboard alone**: a track is dragged by its handle (the
   browser's own drag and drop, carrying only "which list, which position" in a
@@ -1331,6 +1332,16 @@ added the entry.
   (`duration.ts`'s `parseTrackLength`, not `parseLength`, for which 6:52 is
   hours). A track played more than once is flagged "repeat of #n" from its
   second time on.
+- **A set is built without leaving it** (SET17): its page has a *Library*
+  section, `LibraryPage.tsx`'s `LibraryTable` with a `target`, so the
+  selection bar adds to that set alone and has no set to choose, the stats are
+  left out, and each track the set holds is badged "in the order" or "in the
+  pool". Its search and filters are the table's own state, so they stay as
+  they were after each addition. Without a library the section is the loader.
+  Its link opens `#/sets/library?set=<id>`, whose crumbs and *Back to* button
+  lead back and whose bar picks that set first (`preferred`); opened from
+  anywhere else the library page is as before. The home page's first card is
+  setcraft's, leading to `#/sets`.
 - **The exports** (SET12, `setExports.ts`, `SetExport.tsx`, under a set's
   order): the chosen tracks in order, from the set's copies, never the
   library's current values, so they read as the set was built. Empty slots are

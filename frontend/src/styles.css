@@ -1326,3 +1326,18 @@ tr.drop-end td {
   font-weight: 500;
   padding: 0 0.3rem;
 }
+
+/* --- a set's own library (SET17) ------------------------------------------- */
+
+.set-library {
+  margin-top: 1.5rem;
+}
+.badge.in-set {
+  background: var(--accent-soft);
+  color: var(--accent);
+  margin-right: 0.3rem;
+  white-space: nowrap;
+}
+.setcraft-card strong {
+  color: var(--accent);
+}

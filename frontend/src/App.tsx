@@ -91,7 +91,7 @@ export function App() {
     page = <SpotifySetup session={session} section={route.query.get("section")} />;
   } else if (section === "sets") {
     // Setcraft (plan, the SET lane): #/sets, a set at #/sets/<id>, the library at #/sets/library.
-    page = <SetsPage setId={arg} />;
+    page = <SetsPage setId={arg} fromSet={route.query.get("set") ?? undefined} />;
   } else {
     page = <Home commands={commands} jobs={jobs} session={session} />;
   }

@@ -868,7 +868,7 @@ with the port changed to Vite's.
 
 ## Setcraft
 
-**Sets** in the sidebar, in `selecta web` and in the browser alike: a place to
+**Sets** in the sidebar, and on the home page, in `selecta web` and in the browser alike: a place to
 compose DJ sets from your library, and to keep and share them. It never mixes,
 analyses audio or changes a file or a tag, and the library's text is shown and
 exported as written.
@@ -877,8 +877,10 @@ exported as written.
   format*), read in the tab, or a report of [`selecta library`](#selecta-library),
   from the report list or from disk.
 - **Sets:** any number, each with a name, artwork, target length, medium,
-  styles, genres, dates and notes. Tracks go from the library into a set's
-  order or its pool, and move by dragging or by keyboard alone. A track's
+  styles, genres, dates and notes. A set's page holds the library too,
+  searched and filtered by artist, title, BPM, length and key, so tracks go
+  into its order or its pool without leaving it, and a track already in the
+  set is marked. Tracks move by dragging or by keyboard alone. A track's
   playing BPM and length, and a note, sit beside its own values, which never
   change, and a track played twice is flagged.
 - **Kept in the tab, and in files:** the tab keeps its sets through a reload and
