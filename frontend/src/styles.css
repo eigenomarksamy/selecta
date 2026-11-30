@@ -1291,3 +1291,38 @@ tr.drop-end td {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+
+/* --- setcraft's exports (SET12) ------------------------------------------- */
+
+.set-export {
+  max-width: 900px;
+}
+.export-panel {
+  display: grid;
+  gap: 0.75rem;
+}
+.export-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+.export-preview {
+  margin: 0;
+  min-height: 3rem;
+  max-height: 20rem;
+  white-space: pre;
+}
+.export-fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 1rem 0.75rem;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+}
+.export-fieldset legend {
+  font-weight: 500;
+  padding: 0 0.3rem;
+}

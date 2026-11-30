@@ -45,9 +45,13 @@ export function exportSets(sets: SetcraftSet[]): string {
 
 /** `<name>.setcraft.json` for one set, `<n> sets.setcraft.json` for several, with what a file name cannot hold replaced. */
 export function exportName(sets: SetcraftSet[]): string {
-  const base = sets.length === 1 ? displayName(sets[0]) : `${sets.length} sets`;
-  const safe = base.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 120);
-  return `${safe || "set"}.setcraft.json`;
+  return `${fileStem(sets.length === 1 ? displayName(sets[0]) : `${sets.length} sets`)}.setcraft.json`;
+}
+
+/** A name as a file name on any system: no character Windows refuses, no leading or trailing dot or space. */
+export function fileStem(name: string): string {
+  const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 120);
+  return safe || "set";
 }
 
 /** Why a file cannot be read, said so the user knows what to do about it. */

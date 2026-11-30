@@ -4,9 +4,9 @@
 //
 // The first part of the page that is not a view of a command's report: it
 // keeps its own data (store.ts), and its logic is in plain modules beside it
-// (model.ts, duration.ts, artwork.ts, keys.ts, library.ts, rekordboxXml.ts)
-// that `npm test` checks. It has no sidebar entry until setcraft's first
-// version is complete (plan, the SET lane), so it is reached by typing `#/sets`.
+// (model.ts, duration.ts, artwork.ts, keys.ts, library.ts, rekordboxXml.ts,
+// setExports.ts) that `npm test` checks. Its sidebar entry came with SET12,
+// which completed its first version (plan, the SET lane).
 //
 // What the user typed and what the library read are shown `.as-is`: the
 // page's own text is lowercase, and a set's name, styles and notes are the
@@ -43,6 +43,7 @@ import {
 import { exportName, exportSets, importSets, parse, type Imported } from "./setcraftFile.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
 import { Sequence } from "./Sequence.tsx";
+import { SetExport } from "./SetExport.tsx";
 import { updateSession, useSession } from "./store.ts";
 
 export function SetsPage({ setId }: { setId?: string }) {
@@ -305,6 +306,8 @@ function SetEditor({ set, library }: { set: SetcraftSet; library: Library | null
       </header>
 
       <Sequence set={set} library={library} change={change} />
+
+      <SetExport set={set} change={change} />
 
       <h2>Properties</h2>
       <div className="form set-form">

@@ -41,7 +41,7 @@ selecta library                          # the local master.db -> out/library/li
 selecta library D:/                      # a USB's export.pdb; a folder is read from its tags
 
 cd frontend; npm install; npm run build   # builds the page into src/selecta/web/static/
-cd frontend; npm test                     # setcraft's logic, node --test, no dependency
+cd frontend; npm test                     # setcraft's logic and src/trackList.ts, node --test, no dependency
 selecta web                               # http://127.0.0.1:8770, opens the browser
 
 wsl bash wasm/build.sh                    # the audio tools as WebAssembly -> wasm/prebuilt/ (~5 min once); commit them
@@ -120,7 +120,7 @@ Before proposing a commit, run whatever the change touches: `selecta --help`
 and the affected command on real inputs against its baseline, which for a
 change to a command or to `core` means `python harness/regress.py`; `npm run build`
 in `frontend/` for any page change (it type-checks first), and `npm test` there
-too for a change to setcraft; and `python
+too for a change to setcraft or to a module with a test; and `python
 build_browser.py --no-install` for a change to the browser build or anything it
 ships. State how many tracks each figure was measured on.
 
@@ -940,7 +940,7 @@ Python side, so `selecta web` needs no extra.
   in a `playlist-export` folder, columns checked the same way: `TableView` under
   a bar that copies the whole CSV, in its order, as `Artist - Track` or
   `Track - Artist` lines, the switch kept in `store`; the line format is
-  `views/trackList.ts`, which setcraft's text export is to share, plan SET12),
+  `src/trackList.ts`, which setcraft's text export shares, plan SET12),
   and `TableView` for everything else. `pages/SpotifySetup.tsx` (`#/spotify`) is the step-by-step client ID
   guide for both builds; its redirect URI comes from the session
   (`spotify_redirect_uri`), and `?section=` scrolls to a heading, since the
@@ -1225,9 +1225,10 @@ part of the page with logic and data of its own, not a view of a command's
 report**, so it breaks two habits the rest of the page has: it keeps state, and
 it has tests. It is the same TypeScript in `selecta web` and the browser build
 (plan, D5), and Python only reads the libraries the page cannot, through a
-command of their own (SET4). It is at `#/sets`, and **it has no sidebar entry
-until its first version, SET1–SET6 and SET12, is complete**: every push
-deploys, so each ticket ships as it is done, and the last of them adds the entry.
+command of their own (SET4). It is at `#/sets`, **Sets** in the sidebar, which
+it had none of until its first version, SET1–SET6 and SET12, was complete:
+every push deploys, so each ticket shipped as it was done, and SET12, the last,
+added the entry.
 
 - **The model is plain data** (`model.ts`): a session holds a library and its
   sets, and a set its properties, pool, slots and candidates, phases, versions,
@@ -1330,6 +1331,30 @@ deploys, so each ticket ships as it is done, and the last of them adds the entry
   (`duration.ts`'s `parseTrackLength`, not `parseLength`, for which 6:52 is
   hours). A track played more than once is flagged "repeat of #n" from its
   second time on.
+- **The exports** (SET12, `setExports.ts`, `SetExport.tsx`, under a set's
+  order): the chosen tracks in order, from the set's copies, never the
+  library's current values, so they read as the set was built. Empty slots are
+  left out, or are placeholders in the text and HTML that keep their number.
+  The choices are kept in `settings.export`, so they survive a reload and travel
+  in the set's file, read back defensively since a file can hold anything.
+  - **Text** is `src/trackList.ts`'s lines, shared with the playlist-export
+    view (W17), so both lists read alike. It sits outside `setcraft/` for that
+    reason, and `npm test` runs every `src/**/*.test.ts`.
+  - **`.m3u8`** is `#EXTM3U`, then for each track
+    `#EXTINF:<seconds>,<artist> - <title>`, its own length in whole seconds or
+    -1, and the path, UTF-8 with no BOM, a line break after every line.
+    **A library read in a tab has paths only the tab knows**,
+    `/music/<folder>/…` (`browser.py`'s `MUSIC_ROOT`): the export asks where each
+    such folder is on the machine and writes the path under it with that
+    folder's kind of slash, and downloads nothing until every one is given. A
+    track with no file is left out and listed.
+  - **HTML** is one document with its style inside it and the artwork as the
+    set's data URL, accepted only as a base64 PNG, JPEG, WebP or GIF, so it
+    loads nothing and opens offline. Every value is escaped, and columns come in
+    `COLUMNS`' order whichever order they were ticked in. It is not previewed in
+    the page: the browser build's CSP refuses a `data:` image there, and the
+    file is outside it. *Copy as HTML* writes `text/html` with the text export
+    as its `text/plain`.
 
 **Verified** (SET4, 2026-11-30) with Chrome through `playwright-core`, in
 `selecta web` and in the browser build under `wrangler dev`: `library` run from

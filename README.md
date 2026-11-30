@@ -95,7 +95,7 @@ feature as a whole; the rows under it are its parts.
 | | Columns | URI, title, artists, album, album artists, release date, disc/track number, duration, explicit, ISRC, added by/at, playlist name | — | done |
 | | Excel-safe | UTF-8 with a byte-order mark, so accented names open correctly | — | done |
 | | Round trip | The file reads straight back into `playlist-diff`, playlist name included | — | done |
-| `library` | *(the command)* | Reads a library for setcraft, the part of the page for composing DJ sets (in progress, at `#/sets`): every track with its title, artist, BPM, key, length and path. **Read-only** | A folder, a USB, a `master.db` or an `export.pdb`; else the local install's `master.db` | done |
+| `library` | *(the command)* | Reads a library for setcraft, the part of the page for composing DJ sets (**Sets** in the page's sidebar, see [setcraft](#setcraft)): every track with its title, artist, BPM, key, length and path. **Read-only** | A folder, a USB, a `master.db` or an `export.pdb`; else the local install's `master.db` | done |
 | | From `master.db` | Every track the database names a file for, with its analysed BPM and key; streaming entries skipped, as `rekordbox` skips them | The file, or `--db-path` | done — the same tracks as `rekordbox --export-csv` on the same file, and the same ids as Rekordbox's collection XML |
 | | From a USB | Its `export.pdb`'s analysis, and the tags of files it has no row for | The USB's root | done — the same tracks as `rekordbox --export-csv` on its `export.pdb`, artists left blank rather than "Unknown" |
 | | From a folder | Every audio file's tags, a file whose length cannot be read kept with the length blank | The folder | done |
@@ -106,10 +106,16 @@ feature as a whole; the rows under it are its parts.
 | | Duplicate groups | Copies side by side, differences highlighted, A/B playback that keeps the position between copies | Any `duplicates.json` (`duplicates` or `rekordbox`) | done |
 | | Playlist diff | Missing / maybe / mismatch / owned tabs, both lengths, local file playback, Spotify links, copy-as-list | `missing_`/`matched_<playlist>.csv` | done |
 | | Audio quality | Each file's measurements with its claims beside them, disagreements highlighted; filter by issue; a full measured / file / Rekordbox comparison per track; playback | `quality_<folder>.csv` | done |
+| | Playlist export | The table, with the tracks copied as a list, `Artist - Track` or `Track - Artist` | `playlist-export/<playlist>.csv` | done |
 | | Spotify setup guide | Creating the Spotify app and client ID step by step, with this front end's redirect URI to copy, sharing, troubleshooting, and what the login allows | — | done — also in the browser build |
 | | Report tables | Any CSV under `out/`, paged, filtered and sorted server-side; audio paths get a play button | — | done — files over 64 MB are paged only |
 | | Beat grid and phrase view | `analyze`'s phrases on a timeline, with playback | — | planned — opens as a table today |
 | | Access from other devices | — | — | n/a, deliberately — bound to 127.0.0.1, see below |
+| setcraft | *(the page)* | Composes and documents DJ sets: **Sets** in the sidebar, in `selecta web` and the browser build alike | A library | done — its first version; checks, slots, suggestions and imports are planned (plan, the SET lane) |
+| | Library | A Rekordbox collection XML read in the tab, or a `selecta library` report; keys in Camelot, Open Key or musical names; tracks lacking a value flagged | The XML, or `library_<name>.json` | done |
+| | Sets | Any number, each with its properties, artwork, an order and a pool, reordered by dragging or by keyboard, with the playing BPM and length beside a track's own | — | done |
+| | Setcraft file | Sets exported and imported again, matched to the library by id, path, then artist, title and length; the tab keeps its session through a reload | `<name>.setcraft.json` | done |
+| | Exports | The order as plain text, `.m3u8` for Rekordbox and players, or one self-contained HTML document | — | done |
 | *new* | Library manager | Rekordbox playlists, bulk tag and metadata edits, analysis import/export | A `master.db`, and a backup of it | planned |
 | *new* | Serato / Traktor export | One-way export of library and playlists onto a USB another ecosystem reads | The Rekordbox library, plus a destination USB | planned |
 | *new* | rbxport integration | [rbxport](https://github.com/chrisle/rbxport)'s Rust crates as the reference for the USB formats selecta cannot read, and rbxport itself as the writer selecta's reports hand playlists to, so selecta stays read-only | rbxport, built or installed beside selecta; nothing linked | planned — GPL-2.0-or-later, so how far it goes is partly a license decision |
@@ -859,6 +865,39 @@ audio file types, and reports only from under the output root.
 on Vite's port and forwards `/api` to a running `selecta web` (`SELECTA_WEB_BACKEND`
 overrides the default `http://127.0.0.1:8770`). Open the link `selecta web` prints
 with the port changed to Vite's.
+
+## Setcraft
+
+**Sets** in the sidebar, in `selecta web` and in the browser alike: a place to
+compose DJ sets from your library, and to keep and share them. It never mixes,
+analyses audio or changes a file or a tag, and the library's text is shown and
+exported as written.
+
+- **A library:** a Rekordbox collection XML (*File > Export Collection in xml
+  format*), read in the tab, or a report of [`selecta library`](#selecta-library),
+  from the report list or from disk.
+- **Sets:** any number, each with a name, artwork, target length, medium,
+  styles, genres, dates and notes. Tracks go from the library into a set's
+  order or its pool, and move by dragging or by keyboard alone. A track's
+  playing BPM and length, and a note, sit beside its own values, which never
+  change, and a track played twice is flagged.
+- **Kept in the tab, and in files:** the tab keeps its sets through a reload and
+  forgets them when it closes. *Export* writes `<name>.setcraft.json`, which
+  imports again later, matched to the library by id, path, then artist, title
+  and length.
+- **Exports**, under a set's order:
+  - **Text:** one line per track, `Artist - Title` or `Title - Artist`,
+    numbered or not, copied or downloaded.
+  - **`.m3u8`:** a playlist of the tracks' files, which Rekordbox imports as a
+    playlist of tracks it already has. A library read from a folder picked in
+    the browser has paths only the tab knows, so the export asks where that
+    folder is on your computer.
+  - **HTML:** one file with the columns you choose, and the set's properties,
+    artwork, notes and statistics if you like, copied or downloaded. It opens
+    offline in any browser.
+
+Every choice is kept with the set. Nothing leaves the browser: an export is a
+download or a copy, never an upload.
 
 ## In the browser — selecta.eigenomar.com
 

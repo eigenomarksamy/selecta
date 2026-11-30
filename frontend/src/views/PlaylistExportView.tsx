@@ -3,7 +3,7 @@ import { api } from "../api";
 import { CopyButton, ErrorBox } from "../components";
 import { store } from "../format";
 import { TableView } from "./TableView";
-import { isTrackOrder, TRACK_ORDER_LABEL, TRACK_ORDERS, trackList, type TrackOrder } from "./trackList";
+import { isTrackOrder, TRACK_ORDER_LABEL, TRACK_ORDERS, trackList, type TrackOrder } from "../trackList";
 
 // `core/playlist.py`'s EXPORT_COLUMNS, as `write_playlist_csv` writes them.
 const TITLE = "Track Name";

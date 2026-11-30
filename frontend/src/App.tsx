@@ -90,7 +90,7 @@ export function App() {
   } else if (section === "spotify") {
     page = <SpotifySetup session={session} section={route.query.get("section")} />;
   } else if (section === "sets") {
-    // Setcraft. No sidebar entry until its first version is complete (plan, the SET lane).
+    // Setcraft (plan, the SET lane): #/sets, a set at #/sets/<id>, the library at #/sets/library.
     page = <SetsPage setId={arg} />;
   } else {
     page = <Home commands={commands} jobs={jobs} session={session} />;
@@ -117,6 +117,10 @@ export function App() {
             </a>
           );
         })}
+        <div className="nav-label">Setcraft</div>
+        <a href={href("/sets")} className={section === "sets" ? "active" : ""}>
+          Sets
+        </a>
         <div className="nav-label">Results</div>
         <a href={href("/jobs")} className={section === "jobs" ? "active" : ""}>
           Jobs {running.length > 0 && <span className="count">{running.length}</span>}

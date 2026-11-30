@@ -10,7 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "build:browser": "tsc --noEmit && vite build --mode browser",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"src/setcraft/**/*.test.ts\""
+    "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "react": "^19.3.1",
