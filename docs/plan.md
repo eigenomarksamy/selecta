@@ -61,7 +61,7 @@ work found.
 
 **Priority.** The dependency diagram puts the phases in three columns, which
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
-3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, C4, DOC2,
+3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, W25, C4, DOC2,
 SCM2 and MIG2 are P2, and C5 is P3. SET1–SET6 and SET12, setcraft's first version,
 are P2, and so are SET17 and SET18, the developer's comments on it. The rest of the SET lane is P3, SET19 included. A priority set in the Project
 overrides this.
@@ -865,7 +865,7 @@ Every ticket in this phase needs [H5d](#h5d).
 ## Outside the phases
 
 These need none of the phases, so any of them can land at any time: W15–W18, W24,
-small changes to the page, the C lane, a new command that makes MP3s from
+small changes to the page, W25, a snapshot of the page's work, the C lane, a new command that makes MP3s from
 lossless files, and the SET lane, setcraft.
 
 <a id="w15"></a>
@@ -1032,6 +1032,75 @@ lossless files, and the SET lane, setcraft.
     `python build_browser.py --no-install` pass, and the browser CSP is
     unchanged.
 - **Needs:** nothing.
+
+<a id="w25"></a>
+### W25 · Save the page's work as one snapshot, and open it again · l
+
+The developer's request (2026-11-30): everything loaded into the page saved
+as one file on the device, and loaded again later. In the browser build,
+closing the tab loses every report, and setcraft keeps its session only until
+the tab closes ([D6](#open-decisions)). A snapshot keeps both, on request.
+Nothing is kept without asking: D6 stands.
+
+- **Change:** *Save snapshot* and *Open snapshot…* at the foot of the
+  sidebar, in both builds, one click from any page.
+  - **What a snapshot holds:** setcraft's session, the library and every set
+    as the tab holds them, artwork and export choices included, and every
+    report under the output root: the tab's reports in the browser build, the
+    files under `out/` in `selecta web`. Not the jobs and their logs, nor the
+    form values, which the browser keeps already. **Never the Spotify login**,
+    a credential, which stays out of every file. Picked folders cannot be
+    kept, since no browser lets a page keep a folder in a file.
+  - **The file:** `<name>.selecta`, gzip through the browser's
+    `CompressionStream`, so no dependency: a JSON manifest, `{ "format":
+    "selecta-snapshot", "version": 1, "saved": …, "setcraft": …, "reports":
+    [{ path, mtime, size }] }`, with setcraft in its own format and its
+    library included, then each report's bytes. Versioned as setcraft's
+    format is (SET5): an older version is upgraded, a newer one refused with a
+    message, and a damaged one refused, each leaving the page as it was.
+  - **Saving:** a small dialog says what the snapshot holds (sets, the
+    library's tracks, reports) and about how large it is, with a name ready,
+    `selecta <date> <time>`, so Enter saves. A report over 50 MB, such as a
+    full `--export-beats`, is listed with a choice to leave it out. The save
+    streams each report through the compressor rather than holding it twice.
+  - **Opening:** from the file picker, or a `.selecta` file dropped anywhere
+    on the page. It shows what the snapshot holds and when it was saved. On a
+    page with no work it loads at once. On one with work it asks once:
+    *Replace* everything, or *Add* the snapshot's work beside it. Adding gives
+    a set whose id is taken a new one and matches its tracks to the open
+    library as an import does (SET5), keeps the open library, or takes the
+    snapshot's when none is open, and names each report at a path already
+    open, which the snapshot's then replaces.
+  - **Afterwards:** a notice says what was loaded, links to **Sets** and
+    **Reports**, and, where a report or the library points into a folder
+    picked in a tab, says to pick that folder again for playback and for the
+    commands that read it.
+  - **In the browser build:** loaded reports join the tab's as if a run had
+    written them, the worker's copy included, so a command that reads a
+    report, such as `playlist-diff` on an exported CSV, finds it.
+  - **In `selecta web`** ([D7](#open-decisions)): the server takes a loaded
+    report through one new call, `POST /api/reports/put`, behind the token
+    cookie, the `Host` check and the same-site check every call has, writing
+    under the output root only, refusing `..` and absolute paths, and
+    replacing a file only when the page says the user confirmed it. Nothing
+    else in `selecta web` writes, and the README's "read-only" line says so.
+  - **By keyboard:** every step, and Escape closes each dialog.
+- **Done when:** in both builds, a page with the developer's collection XML,
+  two sets with artwork and export choices, and the harness's quick-tier
+  reports is saved, then opened in a fresh tab of the other build: every set
+  exports byte-identical to before, the library has the same tracks, and
+  every report is byte-identical and opens in its view. *Replace* and *Add*
+  each do as above on a page with other work, a report about to be replaced
+  is named first, and a newer version and a truncated file are refused with
+  the page unchanged. A snapshot of the reference clone's full set of reports
+  is saved and opened, with its size and times recorded. In `selecta web`, a
+  put outside the output root, with `..`, or without the session cookie is
+  refused. Tests cover the container's round trip, an upgrade, and the
+  refusal of a newer and a damaged file. `npm run build`, `npm test` and
+  `python build_browser.py --no-install` pass, and the browser CSP is
+  unchanged.
+- **Needs:** [SET5](#set5), whose format it holds, and [D7](#open-decisions),
+  decided.
 
 ### The C lane: `convert`
 
@@ -1813,7 +1882,7 @@ flowchart LR
 The top row leads to the writers and the bottom row to the network features.
 The two tracks are independent, so they can be worked in parallel, and there is
 no arrow between them. No phase has a date yet. The gates in the decisions
-table below sit inside the phases, not between the boxes. W15–W18, W24, C4, C5, the
+table below sit inside the phases, not between the boxes. W15–W18, W24, W25, C4, C5, the
 SET lane, DOC2, SCM2 and MIG2 are outside both tracks. An arrow is a hard need only for the tickets of its phase
 that use what it carries ([How this plan works](#how-this-plan-works)).
 
@@ -1821,7 +1890,7 @@ that use what it carries ([How this plan works](#how-this-plan-works)).
 
 These are yours to make. Each one blocks only the tickets in its row. When one
 is made, its outcome and date go in its row, and the [log](#log) records it.
-D1–D4 were made on 2026-11-13 and D5–D6 on 2026-11-24, so none is open today.
+D1–D4 were made on 2026-11-13, D5–D6 on 2026-11-24 and D7 on 2026-11-30, so none is open today.
 
 | Id | Decision | Options | Recommendation | Blocks | Outcome |
 | --- | --- | --- | --- | --- | --- |
@@ -1831,6 +1900,7 @@ D1–D4 were made on 2026-11-13 and D5–D6 on 2026-11-24, so none is open today
 | D4 | `dig` in the browser build | Never, or later | Later, and only once the sources are known to allow CORS | [R15](#r15) | Later, 2026-11-13. R15 stays parked until `dig` exists and its sources are checked for CORS |
 | D5 | Where setcraft's logic lives | The page, in TypeScript, in both builds; or a Python feature run through Pyodide | The page: every edit would otherwise go through the worker, which handles one message at a time and is busy while a command runs | [SET1](#set1), and the lane through it | The page, 2026-11-24: `frontend/src/setcraft/`, in `selecta web` and the browser build alike. Python only reads the libraries the page cannot ([SET3](#set3), [SET4](#set4)) |
 | D6 | What a reload keeps | Nothing; the tab's sessionStorage; or settings alone in localStorage | The tab's sessionStorage | [SET5](#set5) | The tab's sessionStorage, 2026-11-24: a reload or a crash keeps the session, closing the tab ends it, and what must outlive the tab is exported |
+| D7 | Where `selecta web` puts a snapshot's reports | Write them under `out/` through a narrow server call; load only setcraft there; or hold them in the page | Write them under `out/`: the page needs no second table engine, and the reports land where their commands would have written them | [W25](#w25) | Write them under `out/`, 2026-11-30: one `POST`, behind every check the API has, under the output root only, replacing a file only when the user confirms. `selecta web` writes nothing else |
 
 ### Risks
 
@@ -1894,6 +1964,11 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-11-30 · W25, D7** · Added, from the developer's request: the page's
+  work, setcraft and the reports, saved as one `.selecta` snapshot and opened
+  again, in both builds. D7 decided at once by the developer: `selecta web`
+  writes a snapshot's reports under `out/` through one narrow call.
 
 - **2026-11-30 · SET12** · Done: a set's order exports as plain text, `.m3u8`
   and one self-contained HTML document, and setcraft has its sidebar entry,
