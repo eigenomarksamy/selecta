@@ -1320,7 +1320,8 @@ and archives of sets, and public share links are not planned at all.
   `master.db`'s ids are the collection XML's `TrackID`s, all 3,795, so a set
   built from the XML finds its tracks in a `master.db` library by id. The
   harness's quick and slow tiers pass unchanged, `selecta --help` works with
-  no extras installed, and 62 tests pass in `npm test` ([log](#log)).
+  no extras installed, and 62 tests pass in `npm test`. Done on 2026-11-30 in
+  `4665c50` ([log](#log)).
 
 <a id="set5"></a>
 ### SET5 · Setcraft's own format, and the tab's autosave · *done*
