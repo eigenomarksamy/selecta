@@ -63,7 +63,7 @@ work found.
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
 3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, C4, DOC2,
 SCM2 and MIG2 are P2, and C5 is P3. SET1–SET6 and SET12, setcraft's first version,
-are P2, and so is SET17, the developer's comments on it. The rest of the SET lane is P3. A priority set in the Project
+are P2, and so are SET17 and SET18, the developer's comments on it. The rest of the SET lane is P3, SET19 included. A priority set in the Project
 overrides this.
 
 **Adding work.** A new ticket takes the next number in its lane. A split ticket
@@ -1616,33 +1616,101 @@ and archives of sets, and public share links are not planned at all.
 - **Needs:** [SET2](#set2).
 
 <a id="set17"></a>
-### SET17 · Between a set and the library, and setcraft on the home page · s
+### SET17 · The library inside a set, and setcraft on the home page · m
 
-The developer's comments on the first version, after SET12 (2026-11-30).
+The developer's comments on the first version, after SET12 (2026-11-30):
+building a set means going back and forth between it and the library, with
+no way back to the set, and setcraft is not on the home page.
 
-- **Change:** the set page and the library lead to each other, and the home
-  page leads to both.
-  - **From a set to the library:** an *Add from the library* button by the
-    order's and the pool's headings, there whatever the set holds. Today the
-    only links are in the empty order's and the empty pool's text, so a set
-    with tracks has none.
-  - **In the library, for that set:** opened from a set, the library knows it
-    (`#/sets/library?set=<id>`): the crumbs read *sets / <set> / library*, a
-    *Back to <set>* button sits at the top, the selection bar adds to that set
-    by default, to the pool when the button was the pool's, and the notice
-    after *Add* links back too. Opened from elsewhere, it is as it is now.
-  - **Back where you were:** going back to the set scrolls to the section the
-    library was opened from, the order or the pool, as `?section=` does on the
-    Spotify setup page.
+- **Change:** a set is built without leaving it.
+  - **The library in the set:** a *Library* section on the set's page, beside
+    or under its order and pool, showing the session's library with
+    everything `#/sets/library` has: search, the BPM, length, key and flag
+    filters, sorting and paging. Its selection adds to this set only, at the
+    end of the order, before a position, or to the pool, so there is no set to
+    choose. It is `LibraryPage.tsx`'s table, shared rather than copied, and
+    the filters stay as they were when tracks are added, so the next search
+    starts from the last. Without a library, it offers the same loader as the
+    sets page.
+  - **One way from the library page back:** `#/sets/library`, opened from a
+    set's *Library* section, links back to that set. Opened from elsewhere, it
+    is as it is now, choosing the set in its selection bar.
   - **The home page:** a setcraft card beside the commands, in both builds,
     leading to **Sets**.
-- **Done when:** in both builds, from a set with tracks, the library opens
-  from the order and from the pool, tracks added there land in that set without
-  choosing it, and *Back to <set>* returns to the section it left, all by
-  keyboard too. The home page's card opens **Sets**. A library opened from the
-  sidebar's **Sets** page still lets the user choose the set. `npm run build`
-  and `npm test` pass, and the browser CSP is unchanged.
+- **Done when:** in both builds, a set with tracks takes tracks from its own
+  *Library* section, filtered by text, BPM and key, into its order, at a
+  position and into its pool, by mouse and by keyboard alone, without leaving
+  the page, and the order and pool show them at once. The library page still
+  adds to a chosen set. The home page's card opens **Sets**. The set page
+  reads at a phone's width without sideways scrolling, in light and dark.
+  `npm run build` and `npm test` pass, and the browser CSP is unchanged.
 - **Needs:** [SET12](#set12).
+
+<a id="set18"></a>
+### SET18 · BPM and key from Rekordbox for a library read from tags · m
+
+The developer's comment after SET12 (2026-11-30): a library read from a folder
+lacks a BPM on about half its tracks, as measured on the reference USB's
+`Contents` folder (1,850 of 3,664 without a BPM, 8 without a key), because
+files rarely carry a BPM tag and only Rekordbox's analysis has one. The
+collection XML lacks a BPM on 10 of 3,795.
+
+- **Change:** setcraft fills a library's missing BPMs and keys from a
+  Rekordbox source loaded beside it: the collection XML, or a `selecta
+  library` report of a `master.db` or an `export.pdb`.
+  - **Matching:** by path (one kind of slash, no case on a drive path), then,
+    for a library read in a tab, whose paths are `/music/<folder>/…`, by the
+    path's tail, the file name and as many folders above it as agree, then by
+    artist, title and length as `matchRefs` matches. A track that matches more
+    than one source track is left alone and counted. The tail matching is one
+    helper, which [SET16](#set16) uses too.
+  - **Only gaps are filled:** a value the library read stays. A filled value
+    says where it came from, an optional `bpmFrom` or `keyFrom` on the track,
+    kept in a set's copy, and its row says so. A track already in a set keeps
+    its copy, as every copy does, so the loader says to fill before building.
+  - **The explanation:** when a library lacks a BPM or a key on many tracks,
+    the loader says why, that tags rarely carry a BPM and Rekordbox's analysis
+    does, and offers the fill, then [SET19](#set19)'s estimate for what
+    Rekordbox has not analysed. After a fill it says how many values it took
+    and how many tracks still lack one.
+- **Done when:** in both builds, the reference USB's `Contents` folder, filled
+  from the USB's `export.pdb` report and, separately, the developer's
+  collection XML, lacks a BPM or a key only where its source does, with the
+  counts on the page. A library read from the developer's music folder in a
+  tab fills the same through the tail. Tests cover each matching step, a tail
+  two source tracks share, and a tag's value kept. The browser CSP is
+  unchanged.
+- **Needs:** [SET4](#set4).
+
+<a id="set19"></a>
+### SET19 · BPM and key estimated from the audio · l
+
+The developer's request after SET12 (2026-11-30): where Rekordbox has no
+analysis for a track, for any reason, selecta can make one.
+
+- **Change:** `selecta library --estimate` estimates the BPM and key of the
+  tracks that have neither, from their audio, and writes them to the report as
+  estimates (`bpm_from` and `key_from` of `"selecta"`), which setcraft shows as
+  such and never mistakes for Rekordbox's. Opt-in, because it decodes every
+  such track.
+  - **In the command, not the page:** setcraft still never analyses audio, as
+    the lane keeps. The command decodes through ffmpeg, as `quality` does, and
+    in a tab through the browser build's ffmpeg, and measures with numpy: the
+    BPM from the onset strength's autocorrelation between 70 and 180, the key
+    from a chroma profile against major and minor key profiles, written in
+    Camelot. No new dependency: numpy is already an extra, imported in the
+    handler (rule 2).
+  - **The lane's text changes with it:** setcraft does not analyse audio, and
+    `selecta library` may, when asked.
+- **Done when:** on the developer's tracks that Rekordbox analysed, the
+  estimates agree with Rekordbox's BPM within 1, or at exactly half or double,
+  counted apart, on at least 90%, and with its key, or its relative major or
+  minor, counted apart, on at least 70%, measured and recorded. These targets
+  are the plan's first guess and are confirmed or changed with the first
+  measurement. The time per track is measured natively and in a tab. Tests on
+  synthetic audio, clicks at a known BPM and chords in a known key, pass.
+  `selecta --help` works with no extra installed.
+- **Needs:** [SET18](#set18).
 
 ## Ecosystem standards
 
@@ -1834,7 +1902,12 @@ signals, are unchecked on Linux. CI could only install and build here, because
   with no track added. The CSP is unchanged.
 - **2026-11-30 · SET17** · Added: the developer's comments on the first
   version, a way between a set and the library both ways, and setcraft on the
-  home page.
+  home page. Changed the same day at the developer's word: the library is
+  shown inside the set, so building one never leaves it, and the size is `m`.
+- **2026-11-30 · SET18, SET19** · Added, from the developer's comment that a
+  library read from a folder lacks half its BPMs: the gaps filled from
+  Rekordbox's analysis, with the loader explaining them, and an estimate from
+  the audio in `selecta library` where Rekordbox has none.
 
 - **2026-11-30 · W17** · Done: a `playlist-export` CSV opens under a bar that
   copies its tracks as `Artist - Track` or `Track - Artist` lines, in the
