@@ -5,6 +5,7 @@ import { ago, baseName, bytes, dirName } from "../format";
 import { href } from "../router";
 import { DuplicatesView } from "../views/DuplicatesView";
 import { PlaylistDiffView } from "../views/PlaylistDiffView";
+import { PlaylistExportView } from "../views/PlaylistExportView";
 import { QualityView } from "../views/QualityView";
 import { TableView } from "../views/TableView";
 
@@ -13,13 +14,17 @@ import { TableView } from "../views/TableView";
  * feature's own: `duplicates.json` is `write_duplicate_report`'s in any folder
  * (`selecta duplicates` and `selecta rekordbox` both write it), while playlist-diff's
  * missing_/matched_ pair also needs its folder, because catalog's
- * `missing_metadata_<folder>.csv` has the same shape of name. `quality_<folder>.csv`
+ * `missing_metadata_<folder>.csv` has the same shape of name. playlist-export's
+ * `<playlist>.csv` can be named anything, so its folder alone says what it is;
+ * its view checks the columns, and is the table with a bar above it, so it has
+ * no Table tab of its own. `quality_<folder>.csv`
  * is quality's default name; its view checks the columns, so a stray file of
  * that name still opens as a table. A file that matches nothing opens as one too.
  */
 export type View =
   | { kind: "duplicates"; json: string }
   | { kind: "playlist"; missing: string; matched: string; name: string }
+  | { kind: "playlistExport" }
   | { kind: "quality" }
   | { kind: "table" }
   | { kind: "raw" };
@@ -35,6 +40,7 @@ export function viewFor(path: string): View {
   if (pl && baseName(folder) === "playlist-diff") {
     return { kind: "playlist", missing: sibling(`missing_${pl[2]}.csv`), matched: sibling(`matched_${pl[2]}.csv`), name: pl[2] };
   }
+  if (baseName(folder) === "playlist-export" && name.toLowerCase().endsWith(".csv")) return { kind: "playlistExport" };
   if (/^quality_.+\.csv$/i.test(name)) return { kind: "quality" };
   if (name.toLowerCase().endsWith(".csv")) return { kind: "table" };
   return { kind: "raw" };
@@ -44,6 +50,7 @@ export function viewLabel(path: string): string {
   return {
     duplicates: "duplicate groups",
     playlist: "playlist diff",
+    playlistExport: "playlist export",
     quality: "audio quality",
     table: "table",
     raw: "file",
@@ -65,7 +72,7 @@ export function ReportPage({ path, forceTable }: { path: string; forceTable: boo
   const view = viewFor(path);
   const isCsv = path.toLowerCase().endsWith(".csv");
   const dedicated = view.kind === "duplicates" || view.kind === "playlist" || view.kind === "quality";
-  const showTable = isCsv && (forceTable || !dedicated);
+  const showTable = isCsv && (forceTable || (!dedicated && view.kind !== "playlistExport"));
 
   return (
     <div className="page">
@@ -102,6 +109,8 @@ export function ReportPage({ path, forceTable }: { path: string; forceTable: boo
         <DuplicatesView path={view.json} />
       ) : view.kind === "playlist" ? (
         <PlaylistDiffView missing={view.missing} matched={view.matched} name={view.name} fallback={path} />
+      ) : view.kind === "playlistExport" ? (
+        <PlaylistExportView path={path} />
       ) : view.kind === "quality" ? (
         <QualityView path={path} />
       ) : (

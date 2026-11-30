@@ -936,8 +936,12 @@ Python side, so `selecta web` needs no extra.
   shape of name; it checks the columns, falling back to a table), `QualityView`
   (any `quality_*.csv`, columns checked the same way; a contradicted claim is
   highlighted by `compare.py`'s tolerances, but the flags themselves always come
-  from the report, never recomputed in the page), and `TableView` for everything
-  else. `pages/SpotifySetup.tsx` (`#/spotify`) is the step-by-step client ID
+  from the report, never recomputed in the page), `PlaylistExportView` (any CSV
+  in a `playlist-export` folder, columns checked the same way: `TableView` under
+  a bar that copies the whole CSV, in its order, as `Artist - Track` or
+  `Track - Artist` lines, the switch kept in `store`; the line format is
+  `views/trackList.ts`, which setcraft's text export is to share, plan SET12),
+  and `TableView` for everything else. `pages/SpotifySetup.tsx` (`#/spotify`) is the step-by-step client ID
   guide for both builds; its redirect URI comes from the session
   (`spotify_redirect_uri`), and `?section=` scrolls to a heading, since the
   router owns the `#`. Its facts are Spotify's and move; it says when they were

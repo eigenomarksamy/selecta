@@ -834,6 +834,10 @@ restart; a bookmark of an old one says so.
   *clipping*, *rekordbox bitrate*, …), sort by loudness, true peak, clipping
   or cutoff, and open any track into a full measured / file metadata /
   Rekordbox comparison, with playback.
+- **Playlist exports** (`playlist-export/<playlist>.csv`): the table, with
+  *Copy as list*, which copies every track in the playlist's order as
+  `Artist - Track` or `Track - Artist` lines, ready to paste into a search box
+  or a message. The page remembers which order you chose.
 - **Any other CSV under `out/`** as a table, filtered and sorted on the server,
   with a play button on every audio path.
 
