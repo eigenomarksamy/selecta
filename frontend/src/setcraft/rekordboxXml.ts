@@ -9,6 +9,8 @@
 // What the file writes is kept as written. A blank attribute is an absent
 // field, and a BPM or length of 0 is Rekordbox's "not analysed", absent too,
 // which is what the library's flags look for (library.ts).
+import type { ImportLine } from "./importFormats.ts";
+import { copyOf } from "./library.ts";
 import type { Library, LibraryTrack } from "./model.ts";
 
 /** What the walk needs of an element: a DOM `Element` is one. */
@@ -37,6 +39,75 @@ export function readCollection(root: XmlElementLike, name = "the file"): Library
   return Array.from(collection.children)
     .filter((el) => el.tagName === "TRACK")
     .map((el, index) => trackFromAttributes((attr) => el.getAttribute(attr), index));
+}
+
+// --- playlists (SET13) ---------------------------------------------------------------
+
+/** A playlist under `PLAYLISTS`: its name, the folders it is in, and its entries in order. */
+export interface XmlPlaylist {
+  name: string;
+  /** The folders above it, outermost first, without Rekordbox's `ROOT`. */
+  folders: string[];
+  /** Each entry's `Key`: a `TrackID` when `byPath` is false, a `Location` when it is true. */
+  keys: string[];
+  byPath: boolean;
+}
+
+/**
+ * Every playlist in the file, depth first, in Rekordbox's order. A `NODE` of
+ * `Type` 1 is a playlist and of `Type` 0 a folder. A playlist's `KeyType` says
+ * what its `TRACK`s' `Key`s are: 0 a `TrackID` in the `COLLECTION`, 1 a
+ * `Location`. Empty playlists are listed too, so the page can say so.
+ */
+export function readPlaylists(root: XmlElementLike): XmlPlaylist[] {
+  const playlists = Array.from(root.children).find((el) => el.tagName === "PLAYLISTS");
+  const out: XmlPlaylist[] = [];
+  const walk = (node: XmlElementLike, folders: string[]) => {
+    for (const child of Array.from(node.children)) {
+      if (child.tagName !== "NODE") continue;
+      const name = child.getAttribute("Name") ?? "";
+      if (child.getAttribute("Type") === "1") {
+        const keys = Array.from(child.children)
+          .filter((el) => el.tagName === "TRACK")
+          .map((el) => el.getAttribute("Key") ?? "")
+          .filter(Boolean);
+        out.push({ name, folders, keys, byPath: child.getAttribute("KeyType") === "1" });
+      } else {
+        // Rekordbox's top folder is `ROOT`: not one the user made.
+        walk(child, node === playlists && name === "ROOT" ? folders : [...folders, name]);
+      }
+    }
+  };
+  if (playlists) walk(playlists, []);
+  return out;
+}
+
+/**
+ * A playlist's entries as import lines: each `TrackID` as the `COLLECTION`'s
+ * track, so a playlist matches against any library, not only this XML, and
+ * each `Location` as its path. An id the collection lacks is a line with no
+ * values, which matches nothing and is listed.
+ */
+export function playlistLines(playlist: XmlPlaylist, collection: LibraryTrack[]): ImportLine[] {
+  const byId = new Map(collection.map((t) => [t.id, t]));
+  return playlist.keys.map((key) => {
+    if (playlist.byPath) {
+      const path = pathFromLocation(key);
+      return { copy: path ? { path } : {}, text: path ?? key };
+    }
+    const track = byId.get(key);
+    if (!track) return { copy: {}, trackId: key, text: `TrackID ${key}, which the XML's collection lacks` };
+    return { copy: copyOf(track), trackId: key, text: [track.artist, track.title].filter(Boolean).join(" - ") || track.path || key };
+  });
+}
+
+/** A collection XML's tracks and playlists, for an import: parsed as `parseRekordboxXml` parses it. */
+export function parseRekordboxPlaylists(text: string, name: string): { collection: LibraryTrack[]; playlists: XmlPlaylist[] } {
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length > 0) {
+    throw new Error(`${name} is not well-formed XML, so it cannot be read.`);
+  }
+  return { collection: readCollection(doc.documentElement, name), playlists: readPlaylists(doc.documentElement) };
 }
 
 /** One track from a `TRACK`'s attributes. `index` names a track that has neither a `TrackID` nor a path. */

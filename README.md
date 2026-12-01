@@ -111,10 +111,11 @@ feature as a whole; the rows under it are its parts.
 | | Report tables | Any CSV under `out/`, paged, filtered and sorted server-side; audio paths get a play button | — | done — files over 64 MB are paged only |
 | | Beat grid and phrase view | `analyze`'s phrases on a timeline, with playback | — | planned — opens as a table today |
 | | Access from other devices | — | — | n/a, deliberately — bound to 127.0.0.1, see below |
-| setcraft | *(the page)* | Composes and documents DJ sets: **Sets** in the sidebar, in `selecta web` and the browser build alike | A library | done — its first version; checks, slots, suggestions and imports are planned (plan, the SET lane) |
+| setcraft | *(the page)* | Composes and documents DJ sets: **Sets** in the sidebar, in `selecta web` and the browser build alike | A library | done — its first version, and imports; checks, slots and suggestions are planned (plan, the SET lane) |
 | | Library | A Rekordbox collection XML read in the tab, or a `selecta library` report; keys in Camelot, Open Key or musical names; tracks lacking a value flagged | The XML, or `library_<name>.json` | done |
 | | Sets | Any number, each with its properties, artwork, an order and a pool, reordered by dragging or by keyboard, with the playing BPM and length beside a track's own | — | done |
 | | Setcraft file | Sets exported and imported again, matched to the library by id, path, then artist, title and length; the tab keeps its session through a reload | `<name>.setcraft.json` | done |
+| | Imports | A set in its order from a tracklist, an `.m3u8`, a Rekordbox playlist export (`.txt`) or a collection XML's playlists; what matches no track, or several, is listed to resolve by hand | The file | done |
 | | Exports | The order as plain text, `.m3u8` for Rekordbox and players, or one self-contained HTML document | — | done |
 | *new* | Library manager | Rekordbox playlists, bulk tag and metadata edits, analysis import/export | A `master.db`, and a backup of it | planned |
 | *new* | Serato / Traktor export | One-way export of library and playlists onto a USB another ecosystem reads | The Rekordbox library, plus a destination USB | planned |
@@ -892,6 +893,15 @@ exported as written.
   forgets them when it closes. *Export* writes `<name>.setcraft.json`, which
   imports again later, matched to the library by id, path, then artist, title
   and length.
+- **Imports:** *Import…* on the sets page also takes a set made elsewhere,
+  in its order: a tracklist, one `Artist - Title` or `Title - Artist` a line,
+  positions and timestamps left out; an `.m3u8`; a playlist Rekordbox exported
+  to a file (`.txt`); or the playlists of a collection XML, ticked from a
+  list. Each line is matched by Rekordbox's track id where there is one, then
+  by path, by the end of the path, then by artist, title and length. A line
+  that matches nothing, or several tracks, stays in its place and is listed,
+  on the import and on its set's page, with the tracks it could be and a
+  search of the library: choose one, or keep the line as the file has it.
 - **Exports**, under a set's order:
   - **Text:** one line per track, `Artist - Title` or `Title - Artist`,
     numbered or not, copied or downloaded.

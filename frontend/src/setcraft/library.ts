@@ -196,6 +196,8 @@ export interface RelinkCounts {
 /** A set track nothing matched, as an import lists it. */
 export interface Unmatched {
   setId: string;
+  /** The id the track keeps in its set, by which the list resolves it (SET13). */
+  libraryId: string;
   copy: TrackCopy;
   reason: "no library" | "not in the library" | "more than one match";
 }
@@ -239,7 +241,7 @@ export function matchRefs(
       if (same.length > 1) reason = "more than one match";
     }
     counts.missing++;
-    unmatched.push({ setId, copy: ref.copy, reason });
+    unmatched.push({ setId, libraryId: ref.libraryId, copy: ref.copy, reason });
     return ref;
   };
 

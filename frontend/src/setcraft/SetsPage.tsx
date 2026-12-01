@@ -7,7 +7,8 @@
 // The first part of the page that is not a view of a command's report: it
 // keeps its own data (store.ts), and its logic is in plain modules beside it
 // (model.ts, duration.ts, artwork.ts, keys.ts, library.ts, rekordboxXml.ts,
-// setExports.ts) that `npm test` checks. Its sidebar entry came with SET12,
+// setExports.ts, importFormats.ts, importMatch.ts) that `npm test` checks.
+// Importing a set and resolving what it could not match is ImportSets.tsx's. Its sidebar entry came with SET12,
 // which completed its first version (plan, the SET lane).
 //
 // What the user typed and what the library read are shown `.as-is`: the
@@ -41,7 +42,8 @@ import {
   type SetcraftSet,
   type SetProperties,
 } from "./model.ts";
-import { exportName, exportSets, importSets, parse, type Imported } from "./setcraftFile.ts";
+import { ImportSets, ResolveList } from "./ImportSets.tsx";
+import { exportName, exportSets } from "./setcraftFile.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
 import { Sequence } from "./Sequence.tsx";
 import { SetExport } from "./SetExport.tsx";
@@ -103,6 +105,18 @@ function SetLibrary({ set, session }: { set: SetcraftSet; session: Session }) {
   );
 }
 
+/**
+ * What the set holds that the library lacks, to resolve (SET13): an import's
+ * placeholders, or tracks a library loaded since no longer has.
+ */
+function SetResolve({ set, library }: { set: SetcraftSet; library: Session["library"] }) {
+  return (
+    <section className="set-resolve">
+      <ResolveList sets={[set]} library={library} />
+    </section>
+  );
+}
+
 function createSet() {
   const set = newSet();
   updateSession((s) => addSet(s, set));
@@ -140,89 +154,6 @@ function SetList({ session }: { session: Session }) {
             <SetCard key={set.id} set={set} />
           ))}
         </div>
-      )}
-    </div>
-  );
-}
-
-/** Sets from a setcraft file, added beside the tab's, with what matched the library and what did not. */
-function ImportSets({ session }: { session: Session }) {
-  const [result, setResult] = useState<{ name: string; imported: Imported } | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  return (
-    <>
-      <label className="button file-button">
-        Import…
-        <input
-          type="file"
-          accept=".json,application/json"
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (!file) return;
-            try {
-              const parsed = parse(await file.text(), file.name);
-              let imported: Imported | undefined;
-              updateSession((s) => (imported = importSets(s, parsed)).session);
-              setResult(imported ? { name: file.name, imported } : null);
-              setError(null);
-            } catch (err) {
-              setResult(null);
-              setError(err);
-            }
-          }}
-        />
-      </label>
-      {(result || error !== null) && (
-        <div className="import-result">
-          <ErrorBox error={error} />
-          {result && <ImportNotice name={result.name} imported={result.imported} session={session} />}
-        </div>
-      )}
-    </>
-  );
-}
-
-function ImportNotice({ name, imported, session }: { name: string; imported: Imported; session: Session }) {
-  const { byId, byPath, byMeta, missing, unmatched, renamedIds, sets } = imported;
-  const total = byId + byPath + byMeta + missing;
-  const setName = (id: string) => {
-    const set = session.sets.find((s) => s.id === id) ?? sets.find((s) => s.id === id);
-    return set ? displayName(set) : id;
-  };
-  const ways = [
-    byId && `${byId.toLocaleString()} by id`,
-    byPath && `${byPath.toLocaleString()} by path`,
-    byMeta && `${byMeta.toLocaleString()} by artist, title and length`,
-  ].filter(Boolean);
-  return (
-    <div className={missing ? "warn-box" : "notice"}>
-      <p>
-        Imported {plural(sets.length, "set")} from <span className="as-is">{name}</span>.
-        {total > 0 && ` Of their ${plural(total, "track")}, ${(total - missing).toLocaleString()} matched the library`}
-        {ways.length > 0 && ` (${ways.join(", ")})`}
-        {total > 0 && "."}
-        {renamedIds > 0 && ` ${plural(renamedIds, "set was", "sets were")} already in this tab, so the imported copy has a new id.`}
-      </p>
-      {unmatched.length > 0 && (
-        <>
-          <p>
-            {unmatched.length === 1
-              ? "1 track did not match, and stays in its set, shown as the file has it and flagged:"
-              : `${unmatched.length.toLocaleString()} tracks did not match, and stay in their sets, shown as the file has them and flagged:`}
-          </p>
-          <ul className="plain-list small unmatched-list">
-            {unmatched.map((u, i) => (
-              <li key={i}>
-                <span className="as-is">{setName(u.setId)}</span>:{" "}
-                <span className="as-is">
-                  {[u.copy.artist, u.copy.title].filter(Boolean).join(" – ") || u.copy.path || "a track with no title"}
-                </span>{" "}
-                <span className="muted">({u.reason})</span>
-              </li>
-            ))}
-          </ul>
-        </>
       )}
     </div>
   );
@@ -340,6 +271,8 @@ function SetEditor({ set, session }: { set: SetcraftSet; session: Session }) {
           </div>
         </div>
       </header>
+
+      <SetResolve set={set} library={library} />
 
       <Sequence set={set} library={library} change={change} />
 

@@ -1260,8 +1260,8 @@ added the entry.
   `<name>.setcraft.json`, all of them as one `<n> sets.setcraft.json`. An import
   matches each track by id, then path, then artist, title and length
   (`library.ts`'s `matchRefs`: case and spacing ignored, lengths within a
-  second), and lists what matches nothing or more than one track, kept and
-  flagged for SET13 to resolve. A set whose id the tab has gets a new one.
+  second), and what matches nothing or more than one track is kept, flagged,
+  and listed to resolve (SET13, below). A set whose id the tab has gets a new one.
   Exports download through a blob URL (`download.ts`), so the CSP is unchanged.
 - **Logic stays apart from the page**: every rule and format is a plain `.ts`
   module with a `*.test.ts` beside it, and `npm test` runs them with
@@ -1356,6 +1356,32 @@ added the entry.
   tail; from the developer's XML, 1,792 BPMs and 8 keys, 1,516 by the tail and
   286 by artist and title, 58 left: 45 tracks the XML lacks, 3 of another
   length under a name it has, and 10 it has not analysed.
+- **A set made elsewhere is imported in its order** (SET13,
+  `importFormats.ts`, `importMatch.ts`, `ImportSets.tsx`): the sets page's one
+  *Import…* takes setcraft's file, a tracklist, an `.m3u8`, Rekordbox's
+  playlist `.txt` and a collection XML's playlists, told apart by the file's
+  text (`detect`), never its name alone. **The bytes are decoded here, not
+  with `file.text()`**: Rekordbox writes its `.txt` as UTF-16 with a BOM, and
+  a file with no BOM that is not UTF-8 is read as Windows-1252. The `.txt`'s
+  columns are found by name, since they are whatever Rekordbox's browser was
+  showing. A tracklist asks which side is the artist; a bare leading number
+  is a position only when every line has one, so `7 элемент` keeps its 7.
+  An XML playlist's `TrackID`s resolve through that XML's own `COLLECTION`,
+  so a playlist matches any library. **One matcher for every format**:
+  `TrackID`, only against an `xml` or `master.db` library, whose ids are
+  Rekordbox's (an `export.pdb`'s row ids could equal one by chance); the path;
+  the path's tail (`fill.ts`'s helpers, so a tab's `/music/` library meets a
+  playlist written on the machine); then artist and title, a missing artist
+  matching by title, with the length where the line has one, and a BPM and
+  key settling a near-tie and nothing else. A line it cannot place is kept
+  in its slot as a placeholder, `placeholder:<id>`, the line's own values as
+  its copy, so the set flags it "not in the library". **`ResolveList` is
+  worked out from the set, never stored**: every track the library lacks,
+  with what the matcher offers, a search, and *keep as placeholder*
+  (`settings.keptPlaceholders`). It shows under an import's notice, SET5's
+  included, and on the set's page, so it survives a reload and a library
+  loaded later. Resolving swaps the track in every place the set holds it,
+  keeping the user's note and playing values.
 - **A set is built without leaving it** (SET17): its page has a *Library*
   section, `LibraryPage.tsx`'s `LibraryTable` with a `target`, so the
   selection bar adds to that set alone and has no set to choose, the stats are

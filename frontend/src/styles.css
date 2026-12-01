@@ -1229,6 +1229,50 @@ select.as-is {
 .unmatched-list {
   margin: 0.25rem 0 0;
 }
+/* Importing sets, and resolving what an import could not match (SET13). */
+.import-help {
+  flex-basis: 100%;
+  margin: 0;
+}
+.import-choice .toolbar {
+  margin: 0.4rem 0;
+}
+.playlist-choice {
+  max-height: 22rem;
+  overflow-y: auto;
+  gap: 0.15rem;
+}
+.set-resolve:empty {
+  display: none;
+}
+.set-resolve .resolve-list {
+  border: 1px solid var(--warn);
+  background: var(--warn-soft);
+  border-radius: var(--radius);
+  padding: 0.6rem 1rem;
+  margin: 0.75rem 0;
+}
+.resolve-list p {
+  margin: 0.25rem 0 0.5rem;
+}
+.resolve-list > ol {
+  gap: 0.75rem;
+}
+.resolve-row {
+  overflow-wrap: anywhere;
+}
+.resolve-row .toolbar {
+  margin: 0.3rem 0 0;
+}
+.resolve-row input[type="search"] {
+  min-width: 0;
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+.resolve-candidates {
+  margin: 0.3rem 0 0 0.5rem;
+  gap: 0.2rem;
+}
 /* The order and the pool (SET6): handles, the user's playing values beside
    the track's own, and where a drag would land. */
 .sequence {
