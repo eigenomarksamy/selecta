@@ -181,8 +181,14 @@ export function FillGaps({ session }: { session: Session }) {
   const reports = useLibraryReports();
   const [chosen, setChosen] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [done, setDone] = useState<{ source: string; result: FillResult } | null>(null);
+  // What the last fill did, or why it failed, held with the library it was
+  // about: loading another library replaces the session's library, and the
+  // box stays mounted, so a notice kept on its own would describe a library
+  // no longer here. A fill's own library is the one it put in the session.
+  const [failed, setFailed] = useState<{ error: unknown; library: Library } | null>(null);
+  const [filled, setFilled] = useState<{ source: string; result: FillResult } | null>(null);
+  const done = filled && filled.result.library === library ? filled : null;
+  const error = failed && failed.library === library ? failed.error : null;
   if (!library) return null;
   const noBpm = library.tracks.filter((t) => t.bpm === undefined).length;
   const noKey = library.tracks.filter((t) => t.key === undefined).length;
@@ -209,10 +215,10 @@ export function FillGaps({ session }: { session: Session }) {
         result = fillFrom(s.library, source);
         return { ...s, library: result.library };
       });
-      if (result) setDone({ source: source.name, result });
-      setError(null);
+      if (result) setFilled({ source: source.name, result });
+      setFailed(null);
     } catch (err) {
-      setError(err);
+      setFailed({ error: err, library });
     } finally {
       setBusy(false);
     }

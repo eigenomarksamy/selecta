@@ -1347,7 +1347,10 @@ added the entry.
   track. Only gaps are filled; each filled value carries `bpmFrom` or
   `keyFrom`, the source's name, which a set's copy keeps and the library's row
   badges. A library's `kind` (`xml`, `master.db`, `export.pdb`, `folder`) is
-  what the box explains by. **Measured** on the `Contents` library: from the
+  what the box explains by. **The box's notice and error are held with the
+  library they are about**, and shown only while it is the session's: the box
+  stays mounted when another library is loaded, and a notice kept on its own
+  described the library before. **Measured** on the `Contents` library: from the
   USB's `export.pdb`, 1,803 BPMs and 8 keys, all 1,850 by path, 47 left, the
   `export.pdb`'s own 47; the same with `/music/Contents/…` paths, all by the
   tail; from the developer's XML, 1,792 BPMs and 8 keys, 1,516 by the tail and
