@@ -1623,7 +1623,7 @@ and archives of sets, and public share links are not planned at all.
   completed the first version. `_headers` didn't change.
 
 <a id="set13"></a>
-### SET13 · Import sets from text, `.m3u8` and Rekordbox playlists · m
+### SET13 · Import sets from text, `.m3u8` and Rekordbox playlists · m · *done*
 
 - **Change:** an existing set imported, however it was made, with its order
   kept. **Text:** one line per track; leading numbers and timestamps are
@@ -1652,6 +1652,39 @@ and archives of sets, and public share links are not planned at all.
   reader, with a UTF-16 file and one whose columns are in another order, and
   each matching step.
 - **Needs:** [SET2](#set2), [SET6](#set6).
+- **Result:** `importFormats.ts` (decoding, telling the five formats apart,
+  and the text, `.m3u8` and Rekordbox `.txt` readers), `rekordboxXml.ts`'s
+  `readPlaylists`, `importMatch.ts` (one matcher for every format, the set
+  from a file, and the list's resolving) and `ImportSets.tsx`, whose one
+  *Import…* replaced SET5's. Choices the ticket left open: an XML's
+  playlists are imported from the XML picked again, its `TrackID`s resolved
+  through its own `COLLECTION`, so a playlist matches any library; a
+  `TrackID` is looked up only in an XML or `master.db` library; the path's
+  tail comes between the path and the metadata, for a tab's `/music/`
+  library; and the list is worked out from the set, so it is on the set's
+  page too, through a reload and against a library loaded later. A kept
+  placeholder is remembered in the set's settings. SET12's `(empty slot)`
+  lines are counted and left out, since a set without slots has nowhere to
+  keep one. `npm test` runs 109 tests, 18 of them new. On real files: the
+  developer's seven Rekordbox `.txt` exports, the 15-track one among 146 rows,
+  import against the collection XML (3,795 tracks) every row by artist,
+  title and length, each set equal in order to the XML's own playlist of that
+  name; the XML's 192 playlists, 49,814 entries, import every entry by
+  `TrackID` against the XML, and against the developer's music folder read
+  by `selecta library` (3,822 tracks) 49,710 by path and 104 matching
+  nothing, entries of 8 tracks in a folder that was not read. Checked with
+  headless Chrome in `selecta web` and in the browser build under `wrangler
+  dev`, identical in both: the 15-track `.txt` and the XML's playlist of
+  that name give the same 15 tracks in order; a tracklist with timestamps gives 2 matched, 2
+  ambiguous (two releases of different lengths, and two files alike in
+  everything) and 1 unmatched, resolved by a candidate, kept as a
+  placeholder that the set flags, and found by a search; a setcraft file's
+  track that SET5's matching misses is offered by the list and resolved;
+  that set's text and `.m3u8` exports import back to its 15 tracks;
+  and an `.m3u8` of 10 of the reference USB's `Contents` tracks imports by
+  path natively and by the path's tail against the same folder read in the
+  tab. A phone's width without sideways scrolling, in light and dark, and no
+  console error. `_headers` didn't change.
 
 <a id="set14"></a>
 ### SET14 · Suggestions by key and BPM · m
@@ -2017,6 +2050,12 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-01 · SET13** · Done: setcraft imports a set in its order from a
+  tracklist, an `.m3u8`, Rekordbox's playlist `.txt` or a collection XML's
+  playlists, and lists what it could not match, with its candidates, to
+  resolve by hand, on the import and on the set's page. The developer's seven
+  `.txt` exports equal the XML's playlists. Checked in both builds.
 
 - **2026-12-01 · SET18** · Done: a library read from tags fills its missing
   BPMs and keys from the USB's `export.pdb` report or the collection XML, by
