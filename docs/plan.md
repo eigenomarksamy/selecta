@@ -1746,7 +1746,7 @@ no way back to the set, and setcraft is not on the home page.
   console error. A setting of the zone, not selecta's; the CSP is unchanged.
 
 <a id="set18"></a>
-### SET18 · BPM and key from Rekordbox for a library read from tags · m
+### SET18 · BPM and key from Rekordbox for a library read from tags · m · *done*
 
 The developer's comment after SET12 (2026-11-30): a library read from a folder
 lacks a BPM on about half its tracks, as measured on the reference USB's
@@ -1780,6 +1780,29 @@ collection XML lacks a BPM on 10 of 3,795.
   two source tracks share, and a tag's value kept. The browser CSP is
   unchanged.
 - **Needs:** [SET4](#set4).
+- **Result:** done on 2026-12-01, `e5ff1ca`, with a fix the check found: the
+  fill box stays mounted when another library is loaded, and kept the last
+  fill's notice, counts and all, under the new library's; its notice and error
+  are now held with the library they are about. Checked with headless Chrome
+  in `selecta web` and in the browser build under `wrangler dev`, every
+  library read by `selecta library` from the page's form, typed natively and
+  picked in the tab, and every gap left classed against its source with
+  `fill.ts`'s matcher. The reference USB's `Contents` (3,664 tracks, 1,850
+  without a BPM, 8 without a key), filled from the USB's `export.pdb` report:
+  1,803 BPMs and 8 keys, all 1,850 by path natively and by the tail in the
+  tab, and the 47 left are the ones the `export.pdb` has no BPM for. From the
+  developer's collection XML: 1,792 BPMs and 8 keys, 1,516 by the tail and 286
+  by artist, title and length, 58 left: 10 the XML has not analysed, 45 it
+  lacks, and 3 it has under that artist and title at another length. The
+  developer's music folder (3,822 tracks, 2,019 without a BPM, 17 without a
+  key), from the XML: 1,980 BPMs, 1,985 by path natively and the same 1,985 by
+  the tail in the tab, 5 by artist, title and length; 39 left without a BPM,
+  10 unanalysed and 29 not in the XML, and the 17 without a key are not in it
+  either. The two builds' counts are identical, and no gap is left that the
+  source could fill. A library read from a folder is refused as a source with
+  its message; the box reads at a phone's width without sideways scrolling,
+  in light and dark; no console error. 91 tests. `_headers` is unchanged since
+  before the ticket.
 
 <a id="set19"></a>
 ### SET19 · BPM and key estimated from the audio · l
@@ -1994,6 +2017,12 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-01 · SET18** · Done: a library read from tags fills its missing
+  BPMs and keys from the USB's `export.pdb` report or the collection XML, by
+  path in `selecta web` and by the path's tail in a tab, and is left lacking
+  a value only where its source does. Checked in both builds; the check found
+  the fill box's notice outliving its library, fixed.
 
 - **2026-11-30 · SET17** · Done: a set's page holds the library, so a set is
   built without leaving it, and the home page leads to setcraft. Checked in
