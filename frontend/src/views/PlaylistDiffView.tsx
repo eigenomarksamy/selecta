@@ -10,9 +10,10 @@ type Tab = "missing" | "maybe" | "mismatch" | "owned";
 
 /**
  * `playlist-diff`'s two reports as one answer: what to go and get (missing),
- * what to check by ear (maybe — a different version, or a file with no artist
- * to confirm), what to replace (mismatch — a file by the track's name that is
- * not the track: far too long or short, cut off, unreadable), and what the
+ * what to check by ear (maybe — a different version, a file with no artist
+ * to confirm, or a title or artist that only nearly agrees), what to replace
+ * (mismatch — a file by the track's name that is not the track: far too long
+ * or short, cut off, unreadable), and what the
  * folder has (owned), each owned track with the file it matched and both
  * lengths so a wrong match can be caught rather than trusted.
  *
@@ -116,8 +117,8 @@ export function PlaylistDiffView({
 
       {tab === "maybe" && rows.length > 0 && (
         <p className="muted">
-          Not counted as owned: the folder has something close: a different version, or a file with no artist tag to
-          confirm. Play the local file to decide.
+          Not counted as owned: the folder has something close: a different version, a file with no artist tag to
+          confirm, or a title or artist that only nearly agrees. Play the local file to decide.
         </p>
       )}
       {tab === "mismatch" && rows.length > 0 && (

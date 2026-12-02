@@ -94,17 +94,17 @@
       "exit": 0,
       "counts": {
         "owned": 3619,
-        "maybe": 7,
-        "missing": 1,
+        "maybe": 8,
+        "missing": 0,
         "mismatch": 1
       },
       "reports": {
         "win32": {
-          "missing": "71b8b992cd5f041afc18f7c59500ba2cfecb4610632b782663a97e4db5093258",
+          "missing": "f5cdf23fcc05963e2e57238b22ca805d1d91594029995317be498fc0d455fe33",
           "matched": "72629f7da346b77568716ad8ed5d6c75c58ad50e26f9c2e3356fbe5c54f1ac57"
         }
       },
-      "taken": "2026-11-30"
+      "taken": "2026-12-02"
     },
     "quality --limit 40": {
       "tier": "quick",

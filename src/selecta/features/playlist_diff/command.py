@@ -99,7 +99,7 @@ def run(args: argparse.Namespace) -> int:
     print(
         f"{len(results)} track(s): {len(owned)} in the folder, "
         f"{len(absent) - maybe - mismatch} missing, {maybe} maybe (a different "
-        f"version, or a file with no artist tag), {mismatch} mismatch (a file "
+        f"version, a file with no artist tag, or a near match), {mismatch} mismatch (a file "
         f"by that name that is not the track: far too long or short, cut off, "
         f"or unreadable)"
         + (f"; {playlist.skipped} skipped (episodes or unavailable)" if playlist.skipped else "")

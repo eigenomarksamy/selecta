@@ -97,8 +97,9 @@ under [design](#design), and the regression harness reruns those baselines
   normalization `matching.py` runs on both cancels out there. The synthetic one
   spells them as Spotify would, and its `expected` column is the answer:
   dropping `extended` from `NEUTRAL_VERSION_WORDS` passes the self-playlist and
-  fails it. Measured on the clone: self-playlist 3,619 owned, 7 maybe, 1
-  missing, 1 mismatch of 3,628, every one explained by the matching rules;
+  fails it. Measured on the clone: self-playlist 3,619 owned, 8 maybe, 0
+  missing, 1 mismatch of 3,628, every one explained by the matching rules
+  (the eighth `maybe`, a near title from a truncated tag, since F11);
   synthetic 48 of 48 as built.
 - **Verified**: the quick tier passes on the current tree, twice with identical
   hashes, and fails when `CLIP_RATE_PCT` is moved from 0.1 to 0.2 (clipping 7 to
@@ -767,11 +768,20 @@ Spotify is reported here with the CSV advice, not as a failure.
   will never buy, so a different version (original vs a named remix) or a file
   with no artist to confirm stays visible with the file it nearly matched.
   `NEUTRAL_VERSION_WORDS` is what makes "Extended Mix" and "Radio Edit" the same
-  track; anything else in a version (a remixer, dub, vip) must agree. Artists
-  split on `/` first among others (304 tags on the reference clone list several
-  artists that way). Each file is read several ways (tags, "Artist - Title"
-  inside the title tag, cleaned filename), because the worst-tagged files are
-  rips that only have the name in one place. Deliberately **not** `core/text.py`'s
+  track; anything else in a version (a remixer, dub, vip) must agree. A part
+  ("Pt. II") stays in the base title, even from a bracket it shares with a
+  version. Artists split on `/` first among others (304 tags on the reference
+  clone list several artists that way), and on "and" as on `&`. Each file is
+  read several ways (tags, "Artist - Title" inside the title tag, the cleaned
+  filename at its first and last " - ", a spaceless scene name), because the
+  worst-tagged files are rips that only have the name in one place. **A near
+  match is the last `maybe`, never `owned`** (plan, F11): with no file agreeing
+  exactly, a file whose title is one or two letters off or has words added,
+  *or* whose artist is part of the track's or one letter off, the rest
+  agreeing exactly. Never both near at once, and a same-titled file by an
+  unrelated artist stays `missing`. A near title is looked for only among the
+  files of the track's artist (`_by_artist`), so the lookup stays cheap, and a
+  near file that fails `vet` is dropped, not a `mismatch`. Deliberately **not** `core/text.py`'s
   normalizers: neither handles Spotify's `Title - Remix` convention or accents,
   and a third strictness there would muddy the documented two. **When
   enrichment or `dig` needs "is this owned", this module moves to `core` (rule

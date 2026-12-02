@@ -641,19 +641,31 @@ reference library carries an ISRC. Both sides are normalized the same way:
   original, extended, radio edit, club mix, remastered 2011 — are ignored. What
   names a different *recording* — `Solomun Remix`, `Dub`, `VIP`,
   `Instrumental` — has to agree.
-- **Artists.** Lists are split on `/` `,` `&` `x` `vs` `feat`, and one shared
+- **Parts.** `Pt. II` names a different track, so it has to agree, even when a
+  tag puts it in a bracket with the version: `Look At My Body (Pt. II / VTSS
+  Version)` is Spotify's `Look At My Body Pt. II (VTSS Version)`.
+- **Artists.** Lists are split on `/` `,` `&` `and` `x` `vs` `feat`, and one shared
   artist is enough. Spotify credits remixers and featured artists as artists;
   tags usually put them in the title.
 - **Badly tagged files.** A YouTube rip with no artist tag but a title of
   `Artist - Title`, or a file with no tags whose name is
-  `[YT2mp3.info] - Artist - Title (3.mp3`, is still read correctly.
+  `[YT2mp3.info] - Artist - Title (3.mp3`, is still read correctly, and so is
+  a name like `Artist - Album - 03 Artist - Title.wav` or
+  `01-artist_name-title-group.mp3`.
+- **Near matches.** When nothing agrees exactly, a file whose title or artist
+  is *nearly* the track's, with the rest agreeing, is a `maybe`, never
+  `owned`: a title a letter or two off (Spotify's `Qquick Confused` for
+  `Quick Confused`) or with words added (`Airwavez 148`), or an artist that is
+  part of the other's name (`Jotel` in `Jotel California`) or spelled with a
+  letter changed (`S!S` and `SIS`). Never both at once, and a file of the same
+  title by an unrelated artist stays `missing`.
 
 Each playlist track comes out as one of four:
 
 | Status | Meaning |
 | --- | --- |
 | `owned` | A file agrees on title, artist and version |
-| `maybe` | The title and artist agree but the version differs, or the file has no artist to confirm it. Listed **with the file**, so you decide |
+| `maybe` | The title and artist agree but the version differs, the file has no artist to confirm it, or the title or the artist only nearly agrees. Listed **with the file**, so you decide |
 | `mismatch` | A file carries the track's name but is not the track: far longer or shorter than Spotify's length, cut off, or unreadable. Listed **with the file and why**, so you replace it |
 | `missing` | Nothing in the folder comes close |
 
@@ -688,7 +700,7 @@ maybe    John Beltran, Fakeperson - Belle Isle - Fakeperson Remix
 missing  Nonexistent Artist 0 - Invented Track Number 0
 missing  Somebody Unrelated - TiK ToK
 ...
-55 track(s): 36 in the folder, 11 missing, 8 maybe (a different version, or a file with no artist tag)
+55 track(s): 36 in the folder, 11 missing, 8 maybe (a different version, a file with no artist tag, or a near match)
 wrote out\playlist-diff\missing_My_Test_Playlist.csv
 wrote out\playlist-diff\matched_My_Test_Playlist.csv
 ```
