@@ -30,7 +30,7 @@ does.
 | C | Outside the phases: `convert`, new audio files made from the library's |
 | W | Outside the phases: small changes to the page |
 | SET | Outside the phases: setcraft, composing and documenting DJ sets in the page |
-| DOC | Outside the phases: the product's documents, vision, architecture, design, testing strategy, and verification and validation |
+| DOC | Outside the phases: the product's documents, vision, architecture, design, testing strategy, and verification and validation, and the user guide |
 | SCM | Outside the phases: source control and delivery, CI, branching, protection, releases and versioning |
 | D | Decisions. These are not tickets |
 
@@ -62,7 +62,7 @@ work found.
 **Priority.** The dependency diagram puts the phases in three columns, which
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
 3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, W25, C4, DOC2,
-SCM2 and MIG2 are P2, and C5 is P3. SET1–SET6 and SET12, setcraft's first version,
+DOC11, SCM2 and MIG2 are P2, and C5 is P3. SET1–SET6 and SET12, setcraft's first version,
 are P2, and so are SET17 and SET18, the developer's comments on it, and SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`. The rest of the SET lane is P3, SET19 included. A priority set in the Project
 overrides this.
 
@@ -1867,6 +1867,93 @@ analysis for a track, for any reason, selecta can make one.
   `selecta --help` works with no extra installed.
 - **Needs:** [SET18](#set18).
 
+### The user guide
+
+The README is a reference: it says what every command and flag does, in the
+commands' order. Someone who opens selecta.eigenomar.com with a goal, such as
+finding their duplicates or building a set, has no page that starts from that
+goal. The guide does, and it is for users, not for working on selecta, which
+[DOC2](#doc2)'s documents are.
+
+<a id="doc11"></a>
+### DOC11 · A user guide: how-tos by what you want to do · l
+
+The developer's request (2026-12-02): a deep guide to using the tools, moving
+around them and getting the most out of them, that is friendly and never
+overwhelming, as a list of how-tos per use case.
+
+- **Change:** a **Guide** entry in the sidebar, at `#/guide`, in `selecta web`
+  and the browser build alike, holding short how-tos, each one task.
+  - **The index answers "what do you want to do?"** A handful of groups, each
+    a few task titles, written as the user's goal and not as a command's name:
+    *Get started*, *Tidy the library*, *Check Rekordbox and a USB*, *Spotify
+    playlists*, *Build a set* and *Keep your work*. The first set of how-tos:
+    - choose where to run selecta, the site, `selecta web` or the command
+      line, and open a music folder in it;
+    - list the tracks missing a title or an artist, and make a spreadsheet of
+      the whole library (`catalog`);
+    - find duplicate tracks, and decide which copy to keep (`duplicates`);
+    - check a Rekordbox collection or a USB, and find its duplicates by name
+      (`rekordbox`);
+    - see a USB's beat grids and phrases (`analyze`);
+    - find files that are not the quality they claim, such as transcodes
+      (`quality`);
+    - find which tracks of a Spotify playlist the folder lacks, and save a
+      playlist as a list (`playlist-diff`, `playlist-export`, with the
+      one-time Spotify setup);
+    - build a set in setcraft: load the library, order the tracks, read the
+      warnings, and take the set into Rekordbox;
+    - bring an existing playlist or tracklist into setcraft;
+    - keep the work: where reports go, and what survives closing the tab.
+
+    Plus *When something goes wrong*: a folder that will not open, a slow run,
+    a Spotify playlist that cannot be read, and Safari.
+  - **Every how-to has one shape,** readable in about two minutes: what it is
+    for, in a line; what you need; numbered steps, five or so, naming each
+    button and field as the page labels it; what you get, and how to read it;
+    one *Get more out of it* box with the options worth knowing; and a link or
+    two to what usually comes next. Steps are for the page first. The command
+    line's version follows, folded, so it is there for those who want it and
+    out of the way for those who don't.
+  - **Plain words.** A term that cannot be avoided, such as a transcode, a
+    fingerprint, a phrase or a Camelot key, is explained where it first
+    appears and in a short glossary at the guide's end. No screenshots, so a
+    restyle never leaves one stale. Every option of every command stays in
+    the README, which the guide links for "every option" instead of copying.
+  - **Help where it is needed.** Each command's form, the **Sets** page and
+    each report's view link their how-to, so help is one click away rather
+    than read up front.
+  - **One source, two readers.** The how-tos are Markdown files in
+    `docs/guide/`, readable on GitHub by those who use the command line, and
+    the page shows them through a small renderer of the Markdown the guide
+    uses: headings, paragraphs, lists, links, code and the folded and boxed
+    parts. No new dependency, since the page has React alone, and the browser
+    CSP stays closed.
+  - **It stays true.** `CLAUDE.md`'s conventions gain a line: a change to a
+    command or to the page that a how-to describes updates that how-to in the
+    same change.
+  - Nothing in it is confidential, since this repository is public: its
+    examples use made-up folders and tracks.
+- **Done when:**
+  - every how-to listed above exists in `docs/guide/`, in the shape above,
+    and each is followed step by step, as written, on selecta.eigenomar.com,
+    in `selecta web` and on the command line, on a fixture folder, with what
+    it says matching what each front end shows. Where a step and a front end
+    disagree, the guide is fixed.
+  - **Guide** shows in the sidebar of both builds, its index and every
+    how-to open and render, every link inside the guide and to the README
+    resolves, each command's form, **Sets** and each report view link their
+    how-to, and all of it works by keyboard.
+  - the renderer's tests cover every piece of Markdown the guide uses, and a
+    test fails when a how-to links a guide page or anchor that does not
+    exist.
+  - `npm run build`, `npm test` and `python build_browser.py --no-install`
+    pass, and the browser CSP is unchanged.
+  - the new line is in `CLAUDE.md`'s conventions, and the README's opening
+    links the guide.
+- **Needs:** nothing. It describes what exists when it is written, and later
+  tickets, such as [W25](#w25)'s snapshot, add to it under the new rule.
+
 ## Ecosystem standards
 
 The ecosystem's contract, in `meta-eigenomar`, is adding two standards that
@@ -1969,7 +2056,7 @@ The top row leads to the writers and the bottom row to the network features.
 The two tracks are independent, so they can be worked in parallel, and there is
 no arrow between them. No phase has a date yet. The gates in the decisions
 table below sit inside the phases, not between the boxes. W15–W18, W24, W25, C4, C5, the
-SET lane, DOC2, SCM2 and MIG2 are outside both tracks. An arrow is a hard need only for the tickets of its phase
+SET lane, DOC2, DOC11, SCM2 and MIG2 are outside both tracks. An arrow is a hard need only for the tickets of its phase
 that use what it carries ([How this plan works](#how-this-plan-works)).
 
 ## Open decisions
@@ -2050,6 +2137,10 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-02 · DOC11** · Added, from the developer's request: a user guide
+  in the page and in `docs/guide/`, short how-tos grouped by what the user
+  wants to do, each linked from the form or view it explains.
 
 - **2026-12-01 · SET13** · Done: setcraft imports a set in its order from a
   tracklist, an `.m3u8`, Rekordbox's playlist `.txt` or a collection XML's
