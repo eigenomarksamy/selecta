@@ -346,7 +346,8 @@ F5 was a small, local fix with a check that was already known. F6, an
 `export.pdb` reader, filled the last gap shared by `quality` and `rekordbox`.
 Both are done. F8 and F9 are two bugs F6's work found, added on 2026-11-20,
 and both are done too. F10 is a bug SET2's check found, added on 2026-11-30,
-and done the same day.
+and done the same day. F11 is a bug the developer found in `playlist-diff`,
+added on 2026-12-02 and done the same day.
 Each ticket's check is its *done when*.
 
 <a id="f5"></a>
@@ -493,6 +494,49 @@ Each ticket's check is its *done when*.
   kept its 16 groups, its pairs and its hash, and moved only in the count
   loaded. Both were recorded with `--update`, and the quick tier passes again on
   the new baseline ([log](#log)).
+
+<a id="f11"></a>
+### F11 · `playlist-diff` reports owned tracks as missing, with no file named · s · *done*
+
+- **Where:** `features/playlist_diff/matching.py`.
+- **Problem:** a 42-track playlist against a folder of 11 downloads, 7 of them
+  on the playlist, came out 42 `missing`, none with a `closest_local_file`. A
+  file was found only when its base title agreed exactly *and* an artist
+  agreed exactly, so anything short of that was silent, against the module's
+  own rule that anything short of a clean match stays visible. Three of the
+  seven were parsing bugs: a tag's `(Pt. II / VTSS Version)` put the part in
+  the version, so the base titles differed; artists split on `&` but not on
+  "and", which `fold` writes `&` as; and a filename was read only at its first
+  " - ", so a tagless `Artist - Album - 03 Artist - Title.wav` had the title
+  "Artist". Three were near misses: Spotify's typo `Qquick Confused`, a tag's
+  `Airwavez 148` by `Jotel California` against `Jotel`, and `S!S` against
+  `SIS`. The seventh, `Strawberry Fields Forever` by F4 against a file by
+  Karen Souza 16 s shorter, is likely another recording.
+- **Change:** fix the three parsing bugs, and read a spaceless scene name
+  (`01-artist_name-title-group`). Add a last `maybe`, never `owned`: with no
+  file agreeing exactly, a file whose title is one or two letters off or has
+  words added, *or* whose artist is part of the track's or one letter off,
+  the rest agreeing exactly. Never both near at once. A same-titled file by an
+  unrelated artist stays `missing`, the developer's decision.
+- **Done when:** on that playlist and folder, Look At My Body, Obsesión
+  Romántica and Dancitronic are `owned`; Airwavez, Nesrib and Qquick Confused
+  are `maybe` with their file and a note; Strawberry Fields Forever is still
+  `missing`. The synthetic playlist stays 48 of 48 with identical reports, the
+  self-playlist keeps its 3,619 `owned` and its matched report, and every row
+  that moves is explained and recorded with `--update`.
+- **Needs:** nothing. Before [G9](#g9), which moves this module to `core`.
+- **Result:** on that playlist and folder, 3 `owned`, 3 `maybe` and 36
+  `missing`, as the *done when* says; the folder's Dancitronic became a tagged
+  MP3 during the work, so its filename reading was checked on the tagless
+  name by itself, with `01-jotel_california-airwavez` and a scene name for
+  Obsesión Romántica, all three `owned` through the filename. "Song Pt 2"
+  against a file "Song Pt 1" by the same artist, and a real title under an
+  unrelated artist, stay `missing`. The quick tier passes but for the
+  self-playlist's `missing` report: its one `missing` row, a truncated tag
+  `All In The Same Family (Syndromeda, … Peace Division...`, is now a `maybe`
+  naming `African Dream - All In The Same Family (Original Mix)`, 6:06 against
+  5:51, a near title; recorded with `--update`. The synthetic playlist passes
+  with identical reports ([log](#log)).
 
 ### Deferred on purpose
 
@@ -2137,6 +2181,13 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-02 · F11** · Added and done, from the developer's report of a
+  playlist whose tracks in the folder all came out `missing`: three parsing
+  bugs fixed (a part sharing a bracket with a version, artists joined by
+  "and", a filename's last " - "), and a near title or a near artist is now a
+  `maybe` naming the file, never `owned`. The quick tier moved only in the
+  self-playlist's one `missing` row, now a near-title `maybe`.
 
 - **2026-12-02 · DOC11** · Added, from the developer's request: a user guide
   in the page and in `docs/guide/`, short how-tos grouped by what the user
