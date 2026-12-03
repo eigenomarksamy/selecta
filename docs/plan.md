@@ -1935,11 +1935,33 @@ collection XML lacks a BPM on 10 of 3,795.
 The developer's request after SET12 (2026-11-30): where Rekordbox has no
 analysis for a track, for any reason, selecta can make one.
 
-- **Change:** `selecta library --estimate` estimates the BPM and key of the
-  tracks that have neither, from their audio, and writes them to the report as
-  estimates (`bpm_from` and `key_from` of `"selecta"`), which setcraft shows as
-  such and never mistakes for Rekordbox's. Opt-in, because it decodes every
-  such track.
+Changed at the developer's word (2026-12-04): a library read from a folder and
+filled from the developer's collection XML still lacked a BPM on 39 tracks,
+10 Rekordbox never analysed and 29 not in the XML ([SET18](#set18)), and the
+estimate is what fills them. As first written, it estimated only the tracks
+with neither value, and it ran before setcraft's fill, which fills gaps only,
+so an estimate would have kept Rekordbox's value out, and the command would
+have decoded about half of a folder's tracks for the few dozen Rekordbox
+cannot fill.
+
+- **Change:** `selecta library --estimate` estimates, from the audio, the
+  value a track lacks, its BPM, its key or both, and writes it to the report
+  as an estimate (`bpm_from` or `key_from` of `"selecta"`), which setcraft
+  shows as such and never mistakes for Rekordbox's. Opt-in, because it decodes
+  every such track.
+  - **Only what Rekordbox cannot fill is decoded:** `--known-from <file>`,
+    the collection XML or a `selecta library` report of a `master.db` or an
+    `export.pdb`, names Rekordbox's analysis, and a track that source holds
+    the missing value for, matched by path natively and by the path's tail in
+    a tab, as SET18 matches, is left for setcraft's fill and not decoded. The
+    XML is read with the standard library, in `core`, so `rekordbox` can use
+    it later. Matching by artist, title and length stays setcraft's, so a
+    track only that step would fill is still estimated, and the fill replaces
+    the estimate.
+  - **Rekordbox's value wins:** SET18's fill replaces a value whose source is
+    `"selecta"` with Rekordbox's, and still never a value read from the tags,
+    so the fill and the estimate give the same library whichever comes first.
+    The fill's notice counts the estimates it replaced.
   - **In the command, not the page:** setcraft still never analyses audio, as
     the lane keeps. The command decodes through ffmpeg, as `quality` does, and
     in a tab through the browser build's ffmpeg, and measures with numpy: the
@@ -1954,10 +1976,57 @@ analysis for a track, for any reason, selecta can make one.
   counted apart, on at least 90%, and with its key, or its relative major or
   minor, counted apart, on at least 70%, measured and recorded. These targets
   are the plan's first guess and are confirmed or changed with the first
-  measurement. The time per track is measured natively and in a tab. Tests on
-  synthetic audio, clicks at a known BPM and chords in a known key, pass.
+  measurement. The time per track is measured natively and in a tab. The
+  developer's music folder, read with `--estimate --known-from` the collection
+  XML and then filled from the XML in setcraft, in both builds, decodes only
+  the tracks the XML holds no value for by path or tail, counted, and lacks a
+  BPM or a key only on a track that cannot be decoded, each value saying
+  whether it is Rekordbox's, the tags' or selecta's. Tests on synthetic audio,
+  clicks at a known BPM and chords in a known key, pass, and so do tests of a
+  track lacking only its BPM or only its key, of `--known-from` with each kind
+  of source, and of the fill replacing an estimate and keeping a tag's value.
   `selecta --help` works with no extra installed.
 - **Needs:** [SET18](#set18).
+
+<a id="set20"></a>
+### SET20 · Only the tracks that mix with a chosen one · s
+
+The developer's request (2026-12-04): Camelot matching as a filter of the
+library, with the BPM within 10%, by the same rules as the transition checks.
+[SET9](#set9) checks a pair already in a set, and [SET14](#set14) ranks
+suggestions for one slot; neither narrows the library while browsing it.
+
+- **Change:** a *Mixes with* filter in the library's table, on
+  `#/sets/library` and in a set's *Library* section alike, beside the text,
+  BPM and key filters and combined with them.
+  - **The track it matches:** in a set, the last track of the order by default,
+    or the track before the position tracks are being added at; any row of the
+    library or of the set can be chosen instead, by a button on it and by
+    keyboard. The filter names the track and can be cleared in one step.
+  - **The rules are SET9's,** its one module, not a copy: a key the chosen
+    track's key reaches by a move the set's settings allow, and a BPM within
+    their threshold at a ratio they allow, 10% at 1:1, 1:2, 2:1, 3:4 and 4:3 by
+    default. Playing BPMs and key lock count as they do in SET9's check. In a
+    set the set's settings apply; on `#/sets/library`, those of the set chosen
+    in its selection bar, or SET9's defaults when there is none.
+  - **Each row says why it passed,** as SET14's suggestions do, such as
+    `8A → 9A, +2.1%`, and the table can sort by it.
+  - **A track without a BPM or a key** cannot be judged, so the filter leaves
+    it out and says how many it left out, with a switch to show them apart.
+    [SET19](#set19)'s estimates make them fewer.
+  - **The chosen track and the switch are the table's own state,** kept after
+    tracks are added, as SET17 keeps the other filters.
+- **Done when:** tests check the filter on a fixture library: every key move
+  on and off, each ratio at the edges of its threshold, a playing BPM with key
+  lock on and off, and tracks without a BPM or a key counted. In both builds,
+  with the developer's collection XML: the filter around a set's last track,
+  around a chosen row, and with the text and key filters, shows the same
+  tracks as the tests' rules give, by mouse and by keyboard alone, at a phone's
+  width without sideways scrolling, in light and dark, with no console error.
+  Filtering the whole library is measured to take under 100 ms. The how-to on
+  building a set says how to use it. `npm run build` and `npm test` pass, and
+  the browser CSP is unchanged.
+- **Needs:** [SET9](#set9).
 
 ### The user guide
 
@@ -2269,6 +2338,14 @@ signals, are unchecked on Linux. CI could only install and build here, because
   written in both builds and on the live site, which found a `rekordbox` step
   the command refused, fixed in the guide; the developer checked the Spotify
   login and the Rekordbox import by hand.
+
+- **2026-12-04 · SET19, SET20** · SET19 changed at the developer's word: it
+  estimates whichever value a track lacks, decodes only what `--known-from`'s
+  Rekordbox source cannot fill, and SET18's fill replaces an estimate with
+  Rekordbox's value. SET20 added, from the developer's request: a *Mixes
+  with* filter in the library's table, keeping the tracks a chosen one can
+  mix into by SET9's key and BPM rules. It needs SET9, and is P3, as the
+  rest of the lane.
 
 - **2026-12-04 · W26** · Added, from the developer's request: the page
   redesigned, its looks and its structure, from a design document the
