@@ -1,0 +1,85 @@
+# Build a set
+
+Put tracks from your library in the order you will play them, see what each
+is missing, and take the set into Rekordbox.
+
+## What you need
+
+- Your library, one of two ways:
+  - **a Rekordbox collection XML:** in Rekordbox, **File › Export Collection
+    in xml format**. It has every track with the BPM and key Rekordbox found.
+  - **a library selecta read,** from a `master.db`, a USB or a folder: run
+    **library** under **Commands** on it first. A folder's library has only
+    what the files' tags say, and tags rarely carry a BPM.
+- Setcraft, **Sets** in the sidebar. It works the same on the site and in
+  `selecta web`.
+
+## Steps
+
+1. Click **Sets** in the sidebar. Under **Library**, load yours: choose the
+   XML in **Load a library**, or pick a library selecta read from the list
+   beside it and click **Open**.
+2. Click **New set**. Give it a **Name**, and a **Target length** such as
+   `2:00` if you like.
+3. In the set's **Library** section, search or filter by artist, title, BPM,
+   length or key, tick the tracks you want, choose where in **add to**, the
+   end of the order, a position in it, or the pool, and click **Add**.
+4. Put the **Order** right: drag a track by its handle, or focus the handle
+   and move it with ↑ ↓, Home and End, or type a position and press Enter.
+   The **Pool** holds tracks you are keeping in mind but have not placed.
+5. Read the **Flags** column, and fill in a track's playing BPM, playing
+   length or a note where you need them.
+6. Under **Export**, choose **.m3u8** and click **Download .m3u8**. In
+   Rekordbox, import it as a playlist: **File › Import › Import Playlist**.
+
+<details>
+<summary>On the command line</summary>
+
+Setcraft is part of the page, with no command of its own. The command line
+reads the library it builds from:
+
+```ps1
+# your Rekordbox library, into out\library\library_master.json
+selecta library
+selecta library E:/            # a USB
+selecta library "D:\Music"     # a folder, from its tags
+```
+
+</details>
+
+## What you get
+
+A set with its tracks in order, each with its own BPM, key and length, and
+the flags that tell you what to check:
+
+- `no artist`, `no title`, `no BPM`, `no key`, `key not read`, `no length`:
+  the library lacks it, so that track cannot be checked against the others.
+- `repeat of #5`: the track is already in the set, at that position.
+- `not in the library`: the library loaded now does not have it. The set
+  keeps it as it was added.
+
+The **.m3u8** is a playlist of the tracks' files, which Rekordbox reads as a
+playlist of tracks it already has. **Text** gives the tracklist as lines to
+copy or download, and **HTML** a page with the columns you choose, artwork and
+notes included, that opens in any browser.
+
+> **Get more out of it**
+>
+> - A library read from a folder lacks most BPMs. The box above the library's
+>   table, which says how many tracks have no BPM, fills the gaps from your
+>   collection XML or a library read from a `master.db` or a USB: **Fill from
+>   a file…**, or pick one and click **Fill**. Fill before you build, since
+>   a track keeps the values it was added with.
+> - A track's own BPM and length never change. Its playing BPM and playing
+>   length are yours, for a track you will pitch or cut.
+> - Keys read in Camelot (`8A`), Open Key (`1m`) or musical names (`Am`), and
+>   show as your library writes them.
+> - On the site, a library read from a picked folder has paths only the tab
+>   knows, so the **.m3u8** export asks where that folder is on your
+>   computer.
+
+## Next
+
+- [Bring in a playlist or a tracklist](import-a-set.md)
+- [Keep your work](keep-your-work.md): the tab forgets your sets when it
+  closes

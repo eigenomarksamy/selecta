@@ -27,25 +27,30 @@ export default defineConfig(({ mode }) => {
     },
     // Module workers: Pyodide refuses to run in a classic one.
     worker: { format: "es" },
-    server: forBrowser
-      ? // As src/browser/_headers sets them, so a cancel interrupts Python here too.
-        { headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" } }
-      : {
-          proxy: {
-            "/api": {
-              target: backend,
-              changeOrigin: true,
-              // The server refuses a POST from a foreign Origin, and this page's
-              // origin is Vite's. The proxy speaks for it.
-              configure: (proxy) => {
-                proxy.on("proxyReq", (req) => {
-                  if (req.getHeader("origin")) req.setHeader("origin", backend);
-                });
+    server: {
+      // The guide's pages are read from ../docs/guide/, outside this folder
+      // (src/guide/content.ts), so the dev server may serve them too.
+      fs: { allow: [here, path.resolve(here, "../docs/guide")] },
+      ...(forBrowser
+        ? // As src/browser/_headers sets them, so a cancel interrupts Python here too.
+          { headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" } }
+        : {
+            proxy: {
+              "/api": {
+                target: backend,
+                changeOrigin: true,
+                // The server refuses a POST from a foreign Origin, and this page's
+                // origin is Vite's. The proxy speaks for it.
+                configure: (proxy) => {
+                  proxy.on("proxyReq", (req) => {
+                    if (req.getHeader("origin")) req.setHeader("origin", backend);
+                  });
+                },
               },
+              "/auth": { target: backend, changeOrigin: true },
             },
-            "/auth": { target: backend, changeOrigin: true },
-          },
-        },
+          }),
+    },
   };
 });
 

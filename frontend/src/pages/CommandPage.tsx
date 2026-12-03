@@ -3,6 +3,8 @@ import { api, ApiError, browser, type Command, type FormValues, type JobSummary,
 import { SpotifyLogin } from "../browser/ui";
 import { ErrorBox, FieldInput, StatusBadge } from "../components";
 import { ago, store } from "../format";
+import { HowToLink } from "../guide/GuidePage.tsx";
+import { HOWTO_FOR_COMMAND } from "../guide/links.ts";
 import { href, navigate } from "../router";
 
 /**
@@ -65,6 +67,11 @@ export function CommandPage({
         <p>{command.help}</p>
         {command.description && command.description !== command.help && (
           <p className="muted">{command.description}</p>
+        )}
+        {HOWTO_FOR_COMMAND[command.name] && (
+          <p>
+            <HowToLink howTo={HOWTO_FOR_COMMAND[command.name]} />
+          </p>
         )}
       </header>
 

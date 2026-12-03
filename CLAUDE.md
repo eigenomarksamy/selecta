@@ -204,6 +204,8 @@ extend. What the existing structure already decides for them:
 | `docs/rekordbox.md` | Detailed Rekordbox reference |
 | `docs/analyze.md` | Detailed ANLZ and phrase-analysis reference |
 | `docs/plan.md` | The plan; see [plan](#plan) |
+| `docs/guide/` | The user guide: how-tos by use case, read on GitHub and shown in the page at `#/guide`; see [the guide](#the-guide) |
+| `frontend/src/guide/` | The guide in the page: its Markdown parser, renderer and link mapping, with their tests |
 | `harness/` | The regression harness: `regress.py` and `baseline.json`, with the git-ignored `local.json` naming this machine's inputs; see [commands](#commands) |
 | `project.yaml` | The repository's manifest for the eigenomar ecosystem: where the plan and the other documents are |
 | `out/`, `tmp/` | Reports and scratch, untracked (gitignored) |
@@ -1475,6 +1477,64 @@ source, a deleted set gone, the artwork painted on 100% of its canvas, no CSP
 violation and no console error, in light and dark and at a phone's width
 without sideways scrolling. 14 tests in `npm test` then.
 
+### the guide
+
+The user guide (plan, DOC11): short how-tos by what the user wants to do, for
+using selecta rather than working on it. **One source, two readers:** the
+how-tos are Markdown in `docs/guide/`, read on GitHub as they are, and the page
+shows the same files at `#/guide` (**Guide** in the sidebar, under *Help*, in
+both builds), with `?section=` for a heading, since the router owns the `#`.
+
+- **The page's Markdown is a subset of GitHub's, never a dialect**
+  (`frontend/src/guide/markdown.ts`): headings to `###`, paragraphs, lists,
+  fenced code, inline code, `**strong**`, `*emphasis*`, links, a blockquote
+  (the box) and `<details>` with a `<summary>` line (the folded part). It
+  parses into plain data that `Markdown.tsx` renders as elements, never as HTML,
+  and reports anything else in `problems`: a table, other HTML, `<…>` in text
+  (GitHub would take it for a tag: put it in backticks), an entity,
+  `_emphasis_`, an image. `guide.test.ts` keeps every page free of them, so a
+  page cannot read one way on GitHub and another here. To use a new piece of
+  Markdown, teach the parser it first, with its test. Heading anchors are
+  GitHub's (`slug`), so a link written for GitHub lands on the same heading.
+- **Links are written for GitHub** and mapped by `links.ts`: another how-to is
+  its file (`duplicates.md#steps`, to `#/guide/duplicates?section=steps`), the
+  README or any other file a relative path (to its GitHub page, in a new tab),
+  and a part of the page the site's address
+  (`https://selecta.eigenomar.com/#/spotify`), which both builds open as their
+  own route.
+- **The files are bundled, not fetched** (`content.ts`): `import.meta.glob`
+  of the repository's `docs/guide/*.md` as raw text, a chunk per page loaded
+  when it is opened, from the page's own origin, so the CSP is unchanged.
+  `vite.config.ts` lets the dev server read the folder.
+- **The rest of the page links its how-to**: each command's form and each
+  report view (`HOWTO_FOR_COMMAND`, `howToForReport`, by the report's
+  `out/<command>/` folder), **Sets**, a set's page and the library page. The
+  titles there are the pages' own, which a test keeps in step.
+- **Every how-to has one shape**, which `guide.test.ts` checks: a line on what
+  it is for, *What you need*, *Steps* with numbered steps and the command
+  line's version folded after them, *What you get* with one *Get more out of
+  it* box, and *Next*. The index (`README.md`), *When something goes wrong* and
+  the glossary are not how-tos. Steps name each button and box as the page
+  labels it, the page's steps first. No screenshots, and every option of every
+  command stays in the README, which the guide links. Examples use made-up
+  folders and tracks.
+- Opening a page or a section moves the focus to its heading, so a keyboard
+  carries on from there.
+
+**Verified** (DOC11, 2026-12-03) with Chrome through `playwright-core`, in
+`selecta web` and in the browser build under `wrangler dev`: **Guide** in the
+sidebar and the home page's card, every page rendering with its title, every
+link inside the guide landing on its page and heading (or opening the route or
+a new tab), each form, report view, **Sets**, a set and the library page linking
+its how-to, all of it by keyboard (Enter on **Guide**, Tab and Enter through a
+page, Enter on a folded part), no sideways scrolling at a phone's width, light
+and dark, and no console error. Every how-to's page steps followed as written
+on a 12-track fixture folder (ten tracks of the reference clone, a renamed copy
+and an untagged copy), the reference clone and the developer's collection XML,
+in both builds, with each label and what it shows matching; each folded command
+line run on the same inputs. Not followed: the Spotify login steps, which need
+a real login, and importing the `.m3u8` into Rekordbox. 128 tests in `npm test`.
+
 ### conventions
 
 - Windows-first examples: drive letters, PowerShell. Every command must still run
@@ -1499,6 +1559,11 @@ without sideways scrolling. 14 tests in `npm test` then.
   TXT file in this repository is tracked**: every catalog export, report and
   sidecar is a local artifact.
 - Every text file is LF in the index and on checkout (`.gitattributes`).
+- **A change to a command or to the page that a how-to in `docs/guide/`
+  describes updates that how-to in the same change**: its steps, the labels it
+  names, what it says the page shows, and its folded command line. A new
+  command gets a how-to, and its entry in `HOWTO_FOR_COMMAND`
+  ([the guide](#the-guide)).
 
 ### text encoding
 

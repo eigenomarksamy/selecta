@@ -52,12 +52,16 @@ export function Home({ commands, jobs, session }: { commands: Command[]; jobs: J
       </header>
 
       <section className="cards">
-        {/* Setcraft is the one part of the page that is not a command. */}
+        {/* Setcraft and the guide are the parts of the page that are not commands. */}
         <a className="card setcraft-card" href={href("/sets")}>
           <strong>Sets</strong>
           <span className="muted">
             Setcraft: compose, check and document DJ sets from your library, and export them as text, .m3u8 or HTML.
           </span>
+        </a>
+        <a className="card guide-card" href={href("/guide")}>
+          <strong>Guide</strong>
+          <span className="muted">Short how-tos, by what you want to do: tidy a library, check a USB, build a set.</span>
         </a>
         {commands.map((c) => (
           <a key={c.name} className="card" href={href(`/run/${c.name}`)}>

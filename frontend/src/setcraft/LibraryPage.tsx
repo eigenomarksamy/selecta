@@ -14,6 +14,8 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type ReportFile } from "../api";
 import { Empty, ErrorBox } from "../components";
 import { clock, plural } from "../format";
+import { HowToLink } from "../guide/GuidePage.tsx";
+import { HOWTO_BUILD_A_SET } from "../guide/links.ts";
 import { href } from "../router";
 import { CAMELOT_KEYS, camelot, readKey } from "./keys.ts";
 import {
@@ -70,6 +72,9 @@ export function LibraryPage({ fromSet }: { fromSet?: string }) {
           The tracks your sets are built from: a Rekordbox collection XML, read in this tab, or a library the{" "}
           <a href={href("/run/library")}>library</a> command read from a master.db, a USB or a folder. Nothing is
           uploaded and nothing in the file or the library changes.
+        </p>
+        <p>
+          <HowToLink howTo={HOWTO_BUILD_A_SET} />
         </p>
       </header>
       <SaveNotice />

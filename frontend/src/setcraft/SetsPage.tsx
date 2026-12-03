@@ -17,6 +17,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Empty, ErrorBox } from "../components";
 import { plural } from "../format";
+import { HowToLink } from "../guide/GuidePage.tsx";
+import { HOWTO_BUILD_A_SET, HOWTO_IMPORT_A_SET } from "../guide/links.ts";
 import { href, navigate } from "../router";
 import { Artwork } from "./Artwork.tsx";
 import { readArtwork } from "./artwork.ts";
@@ -132,6 +134,10 @@ function SetList({ session }: { session: Session }) {
         <p>Compose, check and document DJ sets. Each set keeps its own properties; nothing here changes a file.</p>
         <p className="muted">
           This tab keeps your sets, a reload included, and forgets them when it closes. Export them to keep them.
+        </p>
+        <p className="howto-links">
+          <HowToLink howTo={HOWTO_BUILD_A_SET} />
+          <HowToLink howTo={HOWTO_IMPORT_A_SET} />
         </p>
       </header>
       <SaveNotice />
@@ -268,6 +274,7 @@ function SetEditor({ set, session }: { set: SetcraftSet; session: Session }) {
             >
               Delete
             </button>
+            <HowToLink howTo={HOWTO_BUILD_A_SET} />
           </div>
         </div>
       </header>

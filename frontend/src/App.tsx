@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, browser, type Command, type JobSummary, type Session } from "./api";
 import { BootScreen } from "./browser/ui";
 import { ErrorBox } from "./components";
+import { GuidePage } from "./guide/GuidePage.tsx";
 import { CommandPage } from "./pages/CommandPage";
 import { Home } from "./pages/Home";
 import { JobPage } from "./pages/JobPage";
@@ -92,6 +93,9 @@ export function App() {
   } else if (section === "sets") {
     // Setcraft (plan, the SET lane): #/sets, a set at #/sets/<id>, the library at #/sets/library.
     page = <SetsPage setId={arg} fromSet={route.query.get("set") ?? undefined} />;
+  } else if (section === "guide") {
+    // The user guide (plan, DOC11): its index at #/guide, a how-to at #/guide/<page>.
+    page = <GuidePage page={arg ?? ""} section={route.query.get("section")} />;
   } else {
     page = <Home commands={commands} jobs={jobs} session={session} />;
   }
@@ -129,6 +133,9 @@ export function App() {
           Reports
         </a>
         <div className="nav-label">Help</div>
+        <a href={href("/guide")} className={section === "guide" ? "active" : ""}>
+          Guide
+        </a>
         <a href={href("/spotify")} className={section === "spotify" ? "active" : ""}>
           Spotify setup
         </a>

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { api, rawUrl, type ReportFile } from "../api";
 import { Empty } from "../components";
 import { ago, baseName, bytes, dirName } from "../format";
+import { HowToLink } from "../guide/GuidePage.tsx";
+import { howToForReport } from "../guide/links.ts";
 import { href } from "../router";
 import { DuplicatesView } from "../views/DuplicatesView";
 import { PlaylistDiffView } from "../views/PlaylistDiffView";
@@ -86,6 +88,7 @@ export function ReportPage({ path, forceTable }: { path: string; forceTable: boo
               {bytes(info.size)} · written {ago(info.mtime)}
             </span>
           )}
+          <HowToLink howTo={howToForReport(path)} />
           <span className="spacer" />
           {isCsv && dedicated && (
             <div className="segmented">

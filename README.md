@@ -2,6 +2,11 @@
 
 A personal music-library toolchain for a DJ workflow, behind one command.
 
+**New here?** [The guide](docs/guide/README.md) starts from what you want to
+do, such as tidying a library, checking a USB or building a set, in short
+how-tos. It is **Guide** in the page's sidebar too. This README is the
+reference: what every command and option does.
+
 It covers a single pipeline — *catalog, reconcile, verify* — split into isolated
 features that share a small common core:
 
@@ -108,6 +113,7 @@ feature as a whole; the rows under it are its parts.
 | | Audio quality | Each file's measurements with its claims beside them, disagreements highlighted; filter by issue; a full measured / file / Rekordbox comparison per track; playback | `quality_<folder>.csv` | done |
 | | Playlist export | The table, with the tracks copied as a list, `Artist - Track` or `Track - Artist` | `playlist-export/<playlist>.csv` | done |
 | | Spotify setup guide | Creating the Spotify app and client ID step by step, with this front end's redirect URI to copy, sharing, troubleshooting, and what the login allows | — | done — also in the browser build |
+| | User guide | Short how-tos by what you want to do, from [`docs/guide/`](docs/guide/README.md); each command's form, each report view and setcraft link theirs | — | done — also in the browser build |
 | | Report tables | Any CSV under `out/`, paged, filtered and sorted server-side; audio paths get a play button | — | done — files over 64 MB are paged only |
 | | Beat grid and phrase view | `analyze`'s phrases on a timeline, with playback | — | planned — opens as a table today |
 | | Access from other devices | — | — | n/a, deliberately — bound to 127.0.0.1, see below |
@@ -1090,6 +1096,7 @@ src/selecta/
     static/           the built page (gitignored; `npm run build` writes it)
 frontend/             the page's source: React + TypeScript, built with Vite
   src/browser/        the browser build's API, Python worker, and _headers
+  src/guide/          the user guide in the page: docs/guide/'s Markdown, rendered
 wasm/                 the browser build's audio tools, built as WebAssembly
   prebuilt/           build.sh's output, committed, with the stamp.json it is checked against
 build_browser.py      builds the browser version into dist/ (gitignored)
@@ -1097,6 +1104,7 @@ wrangler.jsonc        Cloudflare Workers config that serves dist/
 docs/rekordbox.md     detailed Rekordbox reference
 docs/analyze.md       detailed ANLZ / phrase-analysis reference
 docs/plan.md          what comes next, as tickets
+docs/guide/           the user guide: how-tos by what you want to do
 harness/              the regression harness: reruns the measured baselines
   regress.py          runs each command on a reference USB and compares with the baseline
   baseline.json       the counts and report hashes it compares against

@@ -1382,7 +1382,8 @@ tr.drop-end td {
   margin-right: 0.3rem;
   white-space: nowrap;
 }
-.setcraft-card strong {
+.setcraft-card strong,
+.guide-card strong {
   color: var(--accent);
 }
 
@@ -1410,4 +1411,77 @@ tr.drop-end td {
   color: var(--muted);
   margin-right: 0.3rem;
   white-space: nowrap;
+}
+
+/* --- the guide (DOC11) ------------------------------------------------------ */
+
+/* A reading width: a how-to is prose, and a long line is hard to follow. */
+.guide-body {
+  max-width: 46rem;
+}
+.guide-body h1:focus,
+.guide-body h2:focus,
+.guide-body h3:focus {
+  outline: none;
+}
+.guide-body h1 {
+  margin-bottom: 0.75rem;
+}
+.guide-body h3 {
+  font-size: 0.95rem;
+  margin: 1.2rem 0 0.4rem;
+}
+.guide-body p,
+.guide-body li {
+  line-height: 1.6;
+}
+.guide-body ol,
+.guide-body ul {
+  padding-left: 1.5rem;
+}
+.guide-body li + li {
+  margin-top: 0.35rem;
+}
+.guide-code {
+  background: var(--log-bg);
+  color: var(--log-text);
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius);
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+/* The box: *Get more out of it*, and anything else worth setting apart. */
+.guide-box {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  padding: 0.6rem 1rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  margin: 1rem 0;
+}
+.guide-box > :first-child {
+  margin-top: 0;
+}
+.guide-box > :last-child {
+  margin-bottom: 0;
+}
+/* The folded part: the command line's version of the steps. */
+.guide-fold {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 0.5rem 0.9rem;
+  margin: 1rem 0;
+}
+.guide-fold > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.guide-fold[open] > summary {
+  margin-bottom: 0.5rem;
+}
+.howto-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
 }
