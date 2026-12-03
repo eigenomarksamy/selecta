@@ -28,7 +28,7 @@ does.
 | R | Phase 6: `dig`, records not yet in the library |
 | X | Phase 7: export to Traktor and Serato |
 | C | Outside the phases: `convert`, new audio files made from the library's |
-| W | Outside the phases: small changes to the page |
+| W | Outside the phases: changes to the page |
 | SET | Outside the phases: setcraft, composing and documenting DJ sets in the page |
 | DOC | Outside the phases: the product's documents, vision, architecture, design, testing strategy, and verification and validation, and the user guide |
 | SCM | Outside the phases: source control and delivery, CI, branching, protection, releases and versioning |
@@ -61,7 +61,7 @@ work found.
 
 **Priority.** The dependency diagram puts the phases in three columns, which
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
-3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, W25, C4, DOC2,
+3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24–W26, C4, DOC2,
 DOC11, SCM2 and MIG2 are P2, and C5 is P3. SET1–SET6 and SET12, setcraft's first version,
 are P2, and so are SET17 and SET18, the developer's comments on it, and SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`. The rest of the SET lane is P3, SET19 included. A priority set in the Project
 overrides this.
@@ -909,7 +909,7 @@ Every ticket in this phase needs [H5d](#h5d).
 ## Outside the phases
 
 These need none of the phases, so any of them can land at any time: W15–W18, W24,
-small changes to the page, W25, a snapshot of the page's work, the C lane, a new command that makes MP3s from
+small changes to the page, W25, a snapshot of the page's work, W26, the page's redesign, the C lane, a new command that makes MP3s from
 lossless files, and the SET lane, setcraft.
 
 <a id="w15"></a>
@@ -1145,6 +1145,54 @@ Nothing is kept without asking: D6 stands.
   unchanged.
 - **Needs:** [SET5](#set5), whose format it holds, and [D7](#open-decisions),
   decided.
+
+<a id="w26"></a>
+### W26 · Redesign the page: how it looks and how it is laid out · tbd
+
+The developer's request (2026-12-04): a redesign of the page, its looks and
+its structure. The page grew a part at a time: the commands' forms and report
+views first, then Jobs and Reports, then setcraft, then the guide. Its sidebar
+lists the commands by name, under *Commands*, *Setcraft*, *Results* and *Help*.
+Each form is drawn from the command's flags, and every page shares one
+stylesheet, `styles.css`, of about 1,500 lines, with the system's fonts and
+light and dark from the system's setting.
+
+- **Change:** in two stages, the first approved before the second starts.
+  - **A design, approved by the developer.** A short document,
+    `docs/design.md`, with a mock of each kind of page, made as plain HTML
+    beside it. It covers:
+    - **the look:** type, spacing, colour in light and dark, and the parts
+      every page uses: buttons, fields, tables, notices, tabs and empty states;
+    - **the structure:** what the sidebar is grouped by, by command or by what
+      the user wants to do as the guide's index is; where setcraft, Jobs,
+      Reports and the guide sit; the home page; and how a command's form, its
+      run and its report lead from one to the next;
+    - **each kind of page:** a command's form, a run, each report view, the
+      report list, setcraft's sets, a set and its library, and the guide;
+    - **what stays:** the eigenomar tab icon (shared decision SD5), the routes
+      the guide and bookmarks link, and whether the page's text stays
+      lowercase.
+
+    It becomes the design document `project.yaml` names, which [DOC2](#doc2)
+    then counts. The ticket's size is set when it is approved.
+  - **The page rebuilt to it,** every kind of page, in both builds alike.
+  - **What it keeps:** no new dependency, the page has React alone, so no
+    framework and no component library; no font or file from another origin,
+    so the browser CSP stays closed; everything by keyboard, at a phone's width
+    and in light and dark. A route that moves keeps its old address working.
+  - **The guide stays true:** each how-to that names a label, a button or a
+    sidebar entry the redesign changes is updated in the same change, as
+    `CLAUDE.md`'s conventions require.
+- **Done when:** the developer has approved `docs/design.md`, and `project.yaml`
+  names it. Every kind of page follows it in `selecta web` and in the browser
+  build, read at a phone's width without sideways scrolling, in light and dark,
+  and by keyboard alone, with no console error. Every how-to is followed again
+  as written in both builds and on selecta.eigenomar.com, with what it says
+  matching what the page shows. `npm run build`, `npm test` and `python
+  build_browser.py --no-install` pass, and the browser CSP is unchanged.
+- **Needs:** nothing. [W16](#w16), [W24](#w24), [W25](#w25) and setcraft's
+  open tickets add to the page: one done before W26 is rebuilt with it, and
+  one done after is built in the new design.
 
 ### The C lane: `convert`
 
@@ -1920,7 +1968,7 @@ goal. The guide does, and it is for users, not for working on selecta, which
 [DOC2](#doc2)'s documents are.
 
 <a id="doc11"></a>
-### DOC11 · A user guide: how-tos by what you want to do · l
+### DOC11 · A user guide: how-tos by what you want to do · l · *done*
 
 The developer's request (2026-12-02): a deep guide to using the tools, moving
 around them and getting the most out of them, that is friendly and never
@@ -1997,6 +2045,39 @@ overwhelming, as a list of how-tos per use case.
     links the guide.
 - **Needs:** nothing. It describes what exists when it is written, and later
   tickets, such as [W25](#w25)'s snapshot, add to it under the new rule.
+- **Result:** done on 2026-12-04, `fc646fb`. Fifteen files in `docs/guide/`:
+  the index, twelve how-tos in the shape above, *When something goes wrong*
+  and the glossary. The page shows them at `#/guide` through
+  `frontend/src/guide/`: a parser of the Markdown the guide uses, which
+  reports anything GitHub would show differently, such as a table or HTML in
+  text, and React elements made from it, never HTML. Headings take GitHub's
+  anchors, so a link written for GitHub, `duplicates.md#steps`, opens the
+  page's own route, a link to a repository file opens it on GitHub, and a
+  link to selecta.eigenomar.com opens the page's route. Choices the ticket
+  left open: *What you need*, *Steps*, *What you get* and *Next* are the
+  shape's sections, with the folded command line under *Steps* and the box
+  under *What you get*; a library spreadsheet, `catalog`'s file list, is a
+  how-to of its own; and the index ends with *Words*, the glossary. Help
+  where it is needed: each command's form, each report view by the command's
+  folder it is in, **Sets**, a set and the library page link their how-to,
+  and the home page has a guide card. `npm test` runs 128 tests, 19 of them new: the
+  renderer's, and a check of every guide page for its shape, its one title,
+  no problem, and every link, to a guide page and anchor, a repository file
+  and its anchor, a route or a Spotify setup section, resolving. Each how-to
+  was followed as written on a fixture folder, the reference clone and the
+  developer's collection XML: its page steps with headless Chrome in
+  `selecta web` and in the browser build under `wrangler dev`, then on
+  selecta.eigenomar.com (102 checks), and every command-line fold on the same
+  inputs. The guide's own checks, the sidebar, every page, every link landing
+  on its heading, each form's and view's link, by keyboard, at a phone's
+  width and in dark mode, passed in both builds and on the live site (132).
+  Following them found one step the command refused: `rekordbox --export-csv`
+  needs `--db-path` or `--usb-path`, so the how-to names the local
+  `master.db`. The developer checked by hand what no script can: the Spotify
+  login on the live site, and a setcraft `.m3u8` imported into Rekordbox
+  through **File › Import › Import Playlist**. `npm run build` and
+  `build_browser.py --no-install` pass, and `_headers` is unchanged. The live
+  site's one console error is Cloudflare's injected script, as before.
 
 ## Ecosystem standards
 
@@ -2099,7 +2180,7 @@ flowchart LR
 The top row leads to the writers and the bottom row to the network features.
 The two tracks are independent, so they can be worked in parallel, and there is
 no arrow between them. No phase has a date yet. The gates in the decisions
-table below sit inside the phases, not between the boxes. W15–W18, W24, W25, C4, C5, the
+table below sit inside the phases, not between the boxes. W15–W18, W24–W26, C4, C5, the
 SET lane, DOC2, DOC11, SCM2 and MIG2 are outside both tracks. An arrow is a hard need only for the tickets of its phase
 that use what it carries ([How this plan works](#how-this-plan-works)).
 
@@ -2181,6 +2262,18 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-04 · DOC11** · Done: a user guide of how-tos by what the user
+  wants to do, in `docs/guide/` and at `#/guide` in both builds, linked from
+  each command's form, report view and setcraft. Each how-to was followed as
+  written in both builds and on the live site, which found a `rekordbox` step
+  the command refused, fixed in the guide; the developer checked the Spotify
+  login and the Rekordbox import by hand.
+
+- **2026-12-04 · W26** · Added, from the developer's request: the page
+  redesigned, its looks and its structure, from a design document the
+  developer approves first, in both builds, keeping React alone and the CSP
+  closed. The W lane is now changes to the page, not only small ones.
 
 - **2026-12-02 · F11** · Added and done, from the developer's report of a
   playlist whose tracks in the folder all came out `missing`: three parsing
