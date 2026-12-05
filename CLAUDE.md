@@ -1131,6 +1131,12 @@ What is load-bearing:
   crosses to the worker uncloned and is walked there. Firefox and Safari:
   `<input webkitdirectory>`, filtered on the page and handed over 1,000 Files per
   message so progress can show; Chromium offers it too for a folder it refuses.
+  **Chromium's `showDirectoryPicker` silently skips some names**: one that,
+  after one leading dot is taken off, still starts or ends with a dot, a space
+  or `~`, such as `...Baby One More Time.mp3` (`IsSafePathComponent`, through
+  `IsFilenameLegal`). A folder named so loses everything in it, four tracks of
+  the reference clone. The page cannot see what it is never given, so the
+  guide's *Files the site leaves out* says to rename them (plan, F12).
   Mounted at `/music/<folder name>`; a pick of a same-named folder replaces the
   mount. Picks die with the tab but form values persist, so `prepare` checks the
   path and says to pick again.

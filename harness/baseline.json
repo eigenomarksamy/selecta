@@ -93,18 +93,18 @@
       "tier": "quick",
       "exit": 0,
       "counts": {
-        "owned": 3619,
-        "maybe": 8,
+        "owned": 3621,
+        "maybe": 6,
         "missing": 0,
         "mismatch": 1
       },
       "reports": {
         "win32": {
-          "missing": "f5cdf23fcc05963e2e57238b22ca805d1d91594029995317be498fc0d455fe33",
-          "matched": "72629f7da346b77568716ad8ed5d6c75c58ad50e26f9c2e3356fbe5c54f1ac57"
+          "missing": "82fbe481c9abcf85d5e474f4ceac1a89740b9d80abd6bce4207f8c87a0f700d5",
+          "matched": "93d726e1ebbc36e51f5b71afb06a0ee13a70a8949717f0fbe583d4ecc7de4ede"
         }
       },
-      "taken": "2026-12-02"
+      "taken": "2026-12-05"
     },
     "quality --limit 40": {
       "tier": "quick",

@@ -347,7 +347,8 @@ F5 was a small, local fix with a check that was already known. F6, an
 Both are done. F8 and F9 are two bugs F6's work found, added on 2026-11-20,
 and both are done too. F10 is a bug SET2's check found, added on 2026-11-30,
 and done the same day. F11 is a bug the developer found in `playlist-diff`,
-added on 2026-12-02 and done the same day.
+added on 2026-12-02 and done the same day. F12 is three more the developer
+found there, added on 2026-12-05 and done the same day.
 F13 is a gap in `rekordbox` that H5b's slow tier found, added on 2026-12-05.
 Each ticket's check is its *done when*.
 
@@ -540,7 +541,7 @@ Each ticket's check is its *done when*.
   with identical reports ([log](#log)).
 
 <a id="f12"></a>
-### F12 · `playlist-diff` misses tracks a doubled bracket, an artist in the title tag or an artist of symbols hides · s
+### F12 · `playlist-diff` misses tracks a doubled bracket, an artist in the title tag or an artist of symbols hides · s · *done*
 
 - **Where:** `features/playlist_diff/matching.py`.
 - **Problem:** a 14-track Spotify playlist against a folder of 3,873 files,
@@ -568,6 +569,25 @@ Each ticket's check is its *done when*.
   recorded with `--update`. Why the browser build misses `...Baby One More
   Time.mp3` is found, and fixed here or given its own ticket.
 - **Needs:** nothing. Before [G9](#g9), which moves this module to `core`.
+- **Result:** on that playlist's tracks and the folder, 3,873 files, The
+  Checkpoint is `owned` through the tags, You & Me through the new title-tag
+  reading and Slyd through the tags. `...Baby One More Time` is `owned` on the
+  desktop too. The browser build missed it because Chrome and Edge's folder
+  picker never hands the page the file. Chromium's directory listing silently
+  skips a name that, after one leading dot is taken off, still starts or
+  ends with a dot, a space or `~` (`IsSafePathComponent`, through
+  `IsFilenameLegal`), and a folder named so loses everything in it. Firefox's
+  picker is not filtered this way. No matching can reach a file the page never
+  gets, so the fix is the guide's: *Files the site leaves out* in
+  `troubleshooting.md`, linked from `where-to-run.md` and `playlist-gaps.md`,
+  says which names, how to tell, and to rename them or use `selecta web` or
+  the command line. On the reference clone the rule hides four album folders,
+  `...I Care Because You Do` and three more, one track each, from a Chrome run.
+  The quick tier passes but for the self-playlist, which moves from 3,619 to
+  3,621 `owned` and from 8 to 6 `maybe`: Slyd by `!!!` and Utopia by `☺`,
+  artists made only of symbols, with no other row changed. Recorded with
+  `--update`. The synthetic playlist passes with identical reports
+  ([log](#log)).
 
 <a id="f13"></a>
 ### F13 · `rekordbox` names the tracks whose file is gone · s
@@ -2604,6 +2624,13 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-05 · F12** · Done: The Checkpoint, You & Me and Slyd are `owned`
+  on that playlist's folder. `...Baby One More Time` was left out by Chrome's
+  folder picker, which skips a name starting with two dots, so the guide now
+  says so and what to do. The self-playlist's 3,621 `owned` and 6 `maybe` are
+  recorded with `--update`, and the synthetic playlist is unchanged. Its issue
+  [#75](https://github.com/eigenomarksamy/selecta/issues/75) closes.
 
 - **2026-12-05 · SCM11** · Added at the developer's request: revisit the
   audio tools' Linux-or-WSL build, committed in `wasm/prebuilt/`, and keep it
