@@ -62,7 +62,7 @@ work found.
 **Priority.** The dependency diagram puts the phases in three columns, which
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
 3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24–W26, W30, W31, C4, DOC2,
-DOC11, SCM2 and MIG2 are P2, and C5 is P3. SET1–SET6 and SET12, setcraft's first version,
+DOC11, SCM2 and MIG2 are P2, and C5 is P3. F13 is P2 too, though in Phase 1: it names what a run already counts. SET1–SET6 and SET12, setcraft's first version,
 are P2, and so are SET17 and SET18, the developer's comments on it, and SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`. The rest of the SET lane is P3, SET19 included. A priority set in the Project
 overrides this.
 
@@ -86,7 +86,7 @@ still open in each command:
 | --- | --- | --- | --- |
 | `catalog` | partial | The export reads `.mp3` only | None: the `.mp3`-only export is deferred ([Phase 1](#deferred-on-purpose)) |
 | `duplicates` | done | Nothing. Baseline: 158 groups from 3,664 files in 9m12s | — |
-| `rekordbox` | partial | Artists are blank on a run from the local database alone. A USB's `export.pdb` is read since [F6](#f6), in the browser build too since [F9](#f9); its `exportLibrary.db` is not read. Streaming entries in `master.db` are skipped since [F10](#f10) | None: attaching the USB fills the artists (CLAUDE.md) |
+| `rekordbox` | partial | Artists are blank on a run from the local database alone. A USB's `export.pdb` is read since [F6](#f6), in the browser build too since [F9](#f9); its `exportLibrary.db` is not read. Streaming entries in `master.db` are skipped since [F10](#f10). A track whose file is gone is not named | [F13](#f13). The artists need none: attaching the USB fills them (CLAUDE.md) |
 | `analyze` | done | Cue points and waveforms are skipped on purpose | — |
 | `quality` | done | Nothing. A USB alone gets its Rekordbox claims from its `export.pdb` since [F6](#f6), in the browser build too since [F9](#f9) | — |
 | `playlist-diff` | done | No saved login in the CLI or `selecta web`. Spotify only serves playlists you own or collaborate on | [S5](#s5). The second is Spotify's rule |
@@ -348,6 +348,7 @@ Both are done. F8 and F9 are two bugs F6's work found, added on 2026-11-20,
 and both are done too. F10 is a bug SET2's check found, added on 2026-11-30,
 and done the same day. F11 is a bug the developer found in `playlist-diff`,
 added on 2026-12-02 and done the same day.
+F13 is a gap in `rekordbox` that H5b's slow tier found, added on 2026-12-05.
 Each ticket's check is its *done when*.
 
 <a id="f5"></a>
@@ -567,6 +568,36 @@ Each ticket's check is its *done when*.
   recorded with `--update`. Why the browser build misses `...Baby One More
   Time.mp3` is found, and fixed here or given its own ticket.
 - **Needs:** nothing. Before [G9](#g9), which moves this module to `core`.
+
+<a id="f13"></a>
+### F13 · `rekordbox` names the tracks whose file is gone · s
+
+- **Where:** `core/rekordbox_tracks.py`, `core/duplicates.py`,
+  `features/rekordbox/command.py`.
+- **Problem:** a library keeps a track's path after its file is moved or
+  renamed outside Rekordbox, and `rekordbox` trusts the path. `--export-csv`
+  lists the track at a path that no longer exists, with no sign of it, and the
+  fingerprint run prints only "2 of 606 track(s) could not be fingerprinted",
+  naming neither, so a duplicate pair whose file moved drops out of the report
+  without a word. H5b's slow tier found it on 2026-12-05: six files the frozen
+  `master.db` names had been moved or renamed on purpose, and two of them, both
+  copies of `SIS - Nesrib (2019 Remaster)`, were one of the fingerprint
+  report's 16 groups, which became 15.
+- **Change:** read-only, as `rekordbox` stays. A run that loads a library,
+  `master.db` or an `export.pdb`, says how many of its tracks have no file on
+  disk, and writes them to a report beside its others: title, artist and the
+  path the library holds, so they can be relocated in Rekordbox. The
+  fingerprint run names the tracks it could not fingerprint, and why, the file
+  gone or fpcalc failing on it. When none of the library's files is found, as
+  in the browser build with only the database picked, it says so in one line
+  rather than listing every track. Relinking them is a write, which stays with
+  the writers ([Phase 4](#phase-4--library-manager-with-rbxport-as-the-oracle)).
+- **Done when:** on the frozen `master.db`, a run names the six tracks whose
+  files were moved, and the fingerprint run names the two it could not
+  fingerprint. A run on the reference clone's own `export.pdb`, whose files are
+  all there, reports none. The harness's quick and slow tiers pass, and a new
+  report is recorded with `--update`.
+- **Needs:** nothing.
 
 ### Deferred on purpose
 
@@ -2458,7 +2489,7 @@ foundations are drawn thicker.
 flowchart LR
   subgraph writers["the writers"]
     direction LR
-    P1["Phase 1 · known debt<br/>F5–F10"] -->|"baselines after fixes"| P2["Phase 2 · harness<br/>H5a–H5d"]
+    P1["Phase 1 · known debt<br/>F5–F13"] -->|"baselines after fixes"| P2["Phase 2 · harness<br/>H5a–H5d"]
     P2 -->|"fixtures for writers"| P4["Phase 4 · library manager<br/>L11–L14 and L5"]
     P2 --> P7["Phase 7 · Traktor, Serato<br/>X11, X2"]
     P4 -.->|"playlists, if built"| P7
@@ -2558,6 +2589,14 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-05 · F13** · Added at the developer's request, from what H5b's
+  slow tier found: `rekordbox` trusts the paths a library holds and names no
+  track whose file is gone, so six files moved or renamed on purpose showed
+  only as a fingerprint count, and one duplicate group of 16 dropped out. F13
+  makes `rekordbox` name them, read-only. P2, as F12 is, though Phase 1 is P1.
+  Its issue is [#76](https://github.com/eigenomarksamy/selecta/issues/76),
+  `ready`, `maintenance` and `s`.
 
 - **2026-12-05 · F12** · Added, from a playlist run in the browser build
   with three tracks the folder has reported `missing` and Slyd by `!!!` as a
