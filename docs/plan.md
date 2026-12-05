@@ -61,7 +61,7 @@ work found.
 
 **Priority.** The dependency diagram puts the phases in three columns, which
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
-3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24–W26, C4, DOC2,
+3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24–W26, W30, W31, C4, DOC2,
 DOC11, SCM2 and MIG2 are P2, and C5 is P3. SET1–SET6 and SET12, setcraft's first version,
 are P2, and so are SET17 and SET18, the developer's comments on it, and SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`. The rest of the SET lane is P3, SET19 included. A priority set in the Project
 overrides this.
@@ -909,7 +909,8 @@ Every ticket in this phase needs [H5d](#h5d).
 ## Outside the phases
 
 These need none of the phases, so any of them can land at any time: W15–W18, W24,
-small changes to the page, W25, a snapshot of the page's work, W26, the page's redesign, the C lane, a new command that makes MP3s from
+small changes to the page, W25, a snapshot of the page's work, W26, the page's redesign, W30 and
+W31, the reports the tab keeps, opens and downloads, the C lane, a new command that makes MP3s from
 lossless files, and the SET lane, setcraft.
 
 <a id="w15"></a>
@@ -1193,6 +1194,109 @@ light and dark from the system's setting.
 - **Needs:** nothing. [W16](#w16), [W24](#w24), [W25](#w25) and setcraft's
   open tickets add to the page: one done before W26 is rebuilt with it, and
   one done after is built in the new design.
+
+<a id="w30"></a>
+### W30 · The tab keeps each command's last five reports, and the ones pinned · m
+
+The developer's idea (2026-12-04): "up to 5 reports per feature should be kept
+until the (web) session ends, however, there should be a button that toggles
+per report and keeps the report till the session ends regardless of how many
+others were generated." In the browser build, every report a run writes stays
+in the tab until it closes, held twice, as the page's copy and the worker's,
+so a long session grows without bound. In `selecta web` a report is a file
+under `out/`, which the server never deletes, so this ticket leaves it alone.
+
+- **Change:** in the browser build.
+  - **One report** is the files one run wrote, so `playlist-diff`'s pair is kept
+    or dropped together. Reports are counted per command, by the folder under
+    the output root they were written to.
+  - **The queue:** when a run's report is kept and its command already holds
+    five unpinned reports, the oldest unpinned one is dropped, from the page
+    and the worker alike, and the run's log names its files. A run that
+    writes a file at a path already held replaces that file, as today, and
+    drops nothing else for it.
+  - **Pinning:** a *Keep* toggle on each report, in the report list and on the
+    report's page, by mouse and by keyboard. A pinned report stays until the
+    tab closes and does not count towards the five. Unpinning puts it back in
+    the queue by its age, and when that drops the oldest at once, the page
+    says which before it does.
+  - **What a drop leaves alone:** setcraft's session, which keeps its own copy
+    of the library it opened, so dropping a `library_` report changes no set.
+    A report open on the page when it is dropped says so, with a link to the
+    list.
+  - **The list:** each report shows its pin, each command how many of its five
+    it holds, and the page the size the tab holds, both copies counted.
+  - **The numbers:** five unpinned reports per command, and no limit on pinned
+    ones, are the developer's first figures, confirmed or changed with the
+    first measurement: the tab's memory, from the browser's task manager, and
+    the size held, after five runs of each of the reference clone's commands,
+    and again with ten reports pinned. When pinned reports can grow the tab past
+    what it handles, the page warns at a size that measurement sets.
+  - **The queue is a plain module with tests,** and `npm test`'s pattern gains
+    its folder.
+  - **With [W25](#w25) and [W31](#w31):** a snapshot holds every report the tab
+    holds, pinned or not, and a report a snapshot or W31 opens joins its
+    command's queue as a run's does.
+- **Done when:** in the browser build under `wrangler dev`, six `quality
+  --limit 5` runs leave five reports: the first is gone from the list and from
+  the worker, and the sixth run's log names it. A pinned report outlives six
+  more runs, and unpinning it returns it to the queue, saying what it drops.
+  `playlist-diff`'s pair goes together. A set built from a `library_` report's
+  library is unchanged after that report is dropped. The measurement above is
+  recorded in the result, with the figures it kept or changed. Tests cover
+  counting per command, a run's files kept together, a replaced path, and
+  pinning and unpinning. Every control works by keyboard, at a phone's width
+  without sideways scrolling, in light and dark, with no console error. `npm
+  run build`, `npm test` and `python build_browser.py --no-install` pass, and
+  the browser CSP is unchanged.
+- **Needs:** nothing.
+
+<a id="w31"></a>
+### W31 · Open a saved report in its view, and download any report · m
+
+The developer's idea (2026-12-04): a report viewer, where the reports selecta
+exports, from any of its commands, such as `duplicates`, can be viewed on the
+page, kept as [W30](#w30) keeps them, and downloaded, in "the most efficient
+format for downloading the reports". Today a report opens in its view only in
+the session whose run wrote it, and in the browser build that ends with the
+tab. The only way a report leaves the page is *Open raw*, which shows the file
+in a new tab.
+
+- **Change:**
+  - **Download,** in both builds: a *Download* button on each report's page
+    and on each row of the report list saves the file the command wrote, byte
+    for byte, under its own name. A run that wrote several files, such as
+    `playlist-diff`, offers each. That is the format: a report is already the
+    CSV, JSON or text the views read, written with no dependency, and the file
+    *Open report…* reads back. Converting it would make it larger or need a
+    library, and the browser has no zip writer.
+  - **Open report…,** in the browser build, on the report list: a file picker
+    that takes one file or several, and a file dropped on the list. Each is
+    placed where its command writes it, `<command>/<name>` under the output
+    root. The command comes from the file's name where the name says it, such
+    as `quality_*.csv`, `playlist-diff`'s `missing_`, `matched_` and `extra_`,
+    and `library_*.json`, and is otherwise chosen from the commands' list. The
+    file then joins the tab's reports as a run's would, the worker's copy
+    included, so its view opens, a command that reads a report finds it, and
+    W30 counts it. A path already held is named first, and replaced only when
+    the user confirms. A file no view reads opens raw, as today.
+  - **In `selecta web`,** a report is a file under `out/`, which the list
+    already shows, so a saved report opens once it is copied there, and the
+    page says so where the browser build has *Open report…*. Opening one from
+    the page needs [W25](#w25)'s `POST /api/reports/put`, and comes with it.
+  - **By keyboard:** every step, and Escape closes the dialog.
+- **Done when:** in both builds, each kind of report the harness's quick tier
+  writes downloads byte-identical to the file its run wrote. In the browser
+  build, the same files opened in a fresh tab each open in the view they had,
+  `playlist-diff`'s pair opens as one report, a `library_` report opens in
+  setcraft, a file whose name does not say its command asks for it, and a path
+  already held is named before it is replaced. Every control works by
+  keyboard, at a phone's width without sideways scrolling, in light and dark,
+  with no console error. Tests cover telling the command from a file's name.
+  `npm run build`, `npm test` and `python build_browser.py --no-install` pass,
+  and the browser CSP is unchanged.
+- **Needs:** nothing. W30 counts what it opens once W30 is done, and either
+  can come first.
 
 ### The C lane: `convert`
 
@@ -2028,6 +2132,99 @@ suggestions for one slot; neither narrows the library while browsing it.
   the browser CSP is unchanged.
 - **Needs:** [SET9](#set9).
 
+<a id="set21"></a>
+### SET21 · Browse the library by the sets that hold its tracks · m
+
+The developer's idea (2026-12-04), refined with them on 2026-12-05: when
+adding tracks to a set or its pool, the library filtered by "the playlists to
+look through or not look through", and sorted by key, BPM, title, artist,
+album and the playlists a track is in. The playlists are setcraft's sets, and
+only they: every set in the session, however it got there, and a track's sets
+are found automatically. A Rekordbox playlist becomes one by being imported
+([SET13](#set13)), so no library source's own playlists are read.
+
+- **Change:**
+  - **A track's sets:** each set whose order or pool holds that library
+    track, worked out from the session and kept current as sets change. Every
+    set counts alike: one made in setcraft, one opened from setcraft's own
+    file ([SET5](#set5)), and one imported from a collection XML's playlists,
+    Rekordbox's playlist `.txt`, an `.m3u8` or a tracklist (SET13). A set
+    refers to its tracks by library id, matched as SET5 and SET13 match them,
+    so a placeholder, which no library track answers, puts no track in a set.
+  - **A *Sets* filter** in the library's table, on `#/sets/library` and in a
+    set's *Library* section alike, beside the text, BPM, key, flag and
+    *Mixes with* ([SET20](#set20)) filters and combined with them. It lists
+    the session's sets, searchable, since a collection XML's playlists can
+    make a hundred or more; the tracks shown are those in at least one ticked
+    set. A switch turns it to *not in*: the tracks in none of them, such as
+    every track no set uses yet. With nothing ticked, it filters nothing.
+  - **A *Sets* column** names the sets each track is in. The table sorts by
+    it, as it sorts by key, BPM, title and artist already, a track in no set
+    last.
+  - **The album:** the library gains each track's album, shown in a column,
+    searched by the text filter and sorted by. It comes from the collection
+    XML's `Album`, and from `selecta library`'s report, which gains an
+    optional `album` from `master.db`, `export.pdb` and a folder's tags, so its
+    format's version stays. A library opened before has no album, and shows
+    none. A set's copy of a track keeps the album as an optional field, so
+    SET5's format stays at version 1.
+  - **The ticked sets and the switch are the table's own state,** kept after
+    tracks are added, as SET17 keeps the other filters.
+- **Done when:** tests check a track's sets from orders and pools, a
+  placeholder counted in none, *in* and *not in*, and the filter combined
+  with the text and key filters. In both builds, with the developer's
+  collection XML as the library, its playlists imported as sets beside a set
+  made in setcraft, one opened from a `.setcraft.json` and one imported from a
+  Rekordbox `.txt`: the filter, in each mode, shows the tracks the tests' rules
+  give, the column names each track's sets and sorts by them, and the album
+  shows and sorts, from the XML, a `master.db` library and a folder library.
+  Filtering the whole library is measured to take under 100 ms. Everything by
+  mouse and by keyboard alone, at a phone's width without sideways scrolling,
+  in light and dark, with no console error. The harness's quick tier passes,
+  a `library` report moving only by the new field, recorded with `--update`.
+  `selecta --help` works with no extras installed. The how-to on building a
+  set says how to use the filter. `npm run build`, `npm test` and `python
+  build_browser.py --no-install` pass, and the browser CSP is unchanged.
+- **Needs:** nothing.
+
+<a id="set22"></a>
+### SET22 · A new set from the library's tracks, through a wizard · m
+
+The second half of the developer's idea: tracks that are in no set, or not in
+the ones they want, can become a set of their own, if the user wants, through
+a wizard, so [SET21](#set21)'s filter can find them by it.
+
+- **Change:**
+  - **Where it is offered:** *New set from these…* in the library table's
+    selection bar, on `#/sets/library` and in a set's *Library* section alike,
+    and in SET21's *Sets* filter when the session has no set yet.
+  - **Its steps:**
+    1. **the tracks:** the selection, in the order it was selected, or every
+       track the filters show, in the table's order, with how many.
+    2. **the set:** its name, the time it was created when none is given, as
+       [SET1](#set1) names a set, and, optionally, its target length, styles
+       and genres, and medium. Every other property is set on the set's page
+       afterwards.
+    3. **where they go:** the set's order, or its pool.
+    4. **a summary:** the name, the count and where they go, then *Create*,
+       which opens the new set, or *Back*.
+  - **The tracks are added as [SET6](#set6) adds them,** each with its copy of
+    the library's metadata. The new set is a set like any other, so SET21's
+    filter lists it at once.
+  - **By keyboard:** every step, Enter moves on, and Escape cancels with no set
+    created. Adding tracks to a set that already exists stays the selection
+    bar's ([SET17](#set17)).
+- **Done when:** tests cover a set built from a selection and from a filtered
+  list, each in its order, into the order and into the pool. In both builds:
+  a set made from 30 filtered tracks into its order, and one from a selection
+  into its pool, by mouse and by keyboard alone, each opened when created and
+  listed by SET21's filter; cancelling at any step creates nothing; the
+  wizard reads at a phone's width without sideways scrolling, in light and
+  dark, with no console error. The how-to on building a set says how to use
+  it. `npm run build`, `npm test` and `python build_browser.py --no-install`
+  pass, and the browser CSP is unchanged.
+- **Needs:** SET21, whose filter offers it and lists what it makes.
+
 ### The user guide
 
 The README is a reference: it says what every command and flag does, in the
@@ -2249,7 +2446,7 @@ flowchart LR
 The top row leads to the writers and the bottom row to the network features.
 The two tracks are independent, so they can be worked in parallel, and there is
 no arrow between them. No phase has a date yet. The gates in the decisions
-table below sit inside the phases, not between the boxes. W15–W18, W24–W26, C4, C5, the
+table below sit inside the phases, not between the boxes. W15–W18, W24–W26, W30, W31, C4, C5, the
 SET lane, DOC2, DOC11, SCM2 and MIG2 are outside both tracks. An arrow is a hard need only for the tickets of its phase
 that use what it carries ([How this plan works](#how-this-plan-works)).
 
@@ -2331,6 +2528,32 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-05 · SET21, SET22** · Added, from the developer's idea of
+  filtering the library by "the playlists to look through or not look
+  through" when adding tracks to a set or its pool, and sorting by album and
+  by those playlists. Refined with the developer: the playlists are setcraft's
+  sets alone, every set in the session, made in setcraft or imported from
+  setcraft's file, a collection XML, Rekordbox's `.txt`, an `.m3u8` or a
+  tracklist, with a track's sets found automatically; and tracks can become a
+  new set through a wizard, if the user wants. SET21 is the filter, its column
+  and the album, and needs nothing; SET22 is the wizard, and needs SET21. Both
+  are P3, as the rest of the lane. Their issues are
+  [#73](https://github.com/eigenomarksamy/selecta/issues/73) (SET21), `ready`,
+  and [#74](https://github.com/eigenomarksamy/selecta/issues/74) (SET22),
+  blocked by #73, both `feature` and `m`.
+
+- **2026-12-05 · W30, W31** · Added, from the developer's idea of report
+  caches and a report viewer: "up to 5 reports per feature should be kept
+  until the (web) session ends", with a toggle that keeps one regardless, and
+  reports "viewed on the tool" and downloaded. W30 keeps each command's last
+  five reports in the browser build's tab, and the ones pinned, with the
+  figures confirmed by measuring the tab's memory. W31 downloads any report as
+  the file its command wrote, and opens a saved one in its view in the browser
+  build. Both need nothing, and are P2, as the W lane is. Their issues are
+  [#71](https://github.com/eigenomarksamy/selecta/issues/71) (W30) and
+  [#72](https://github.com/eigenomarksamy/selecta/issues/72) (W31), `ready`,
+  `feature` and `m`.
 
 - **2026-12-04 · DOC11** · Done: a user guide of how-tos by what the user
   wants to do, in `docs/guide/` and at `#/guide` in both builds, linked from
