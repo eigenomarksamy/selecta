@@ -47,9 +47,15 @@ How the two sides are reconciled:
   that matters most: it is how 304 artist tags on the test clone list several
   artists. Spotify lists remixers and featured artists as artists, a tag
   usually puts them in the title; overlap tolerates both.
+- **Symbols.** An artist or title made only of symbols, `!!!` or `☺`, keeps
+  its casefolded self as its key, because `fold` would leave nothing, and a
+  track by no one cannot be confirmed (plan, F12).
 - **Files with poor tags.** Each file is read several ways — its tags, the
-  "Artist - Title" a YouTube rip leaves in the title tag, and its filename with
-  rip-site junk stripped — and any reading can match. A filename is read at
+  "Artist - Title" a YouTube rip leaves in the title tag, the title tag with
+  the file's own artists taken off its front ("Disclosure Feat. Eliza
+  Doolittle You & Me (Flume Remix)"), and its filename with rip-site junk
+  stripped — and any reading can match. A doubled bracket, "((Varhat
+  Remix))", is read as one. A filename is read at
   its first " - " and, when it has more, at its last too, the title of a
   Bandcamp-style "Artist - Album - 03 Artist - Title"; and a name with no
   spaces is read as a scene release's "01-artist_name-title_words-group". A
@@ -91,6 +97,8 @@ PLACEHOLDER_ARTISTS = frozenset({"unknown", "unknown artist", "various artists",
 _FEAT_BRACKET = re.compile(r"[\(\[]\s*(?:feat|ft|featuring)\b\.?[^\)\]]*[\)\]]", re.IGNORECASE)
 _FEAT_TAIL = re.compile(r"\s(?:feat|ft|featuring)\b\.?\s.*$", re.IGNORECASE)
 _TRAILING_GROUP = re.compile(r"\s*[\(\[]([^\(\)\[\]]*)[\)\]]\s*$")
+# A bracket doubled by a tagger, "The Checkpoint ((Varhat Remix))": one bracket.
+_DOUBLED_GROUP = re.compile(r"([\(\[])\s*[\(\[]([^\(\)\[\]]*)[\)\]]\s*[\)\]]")
 # "(Pt. 2)" names a different track, not a version of the same one: kept in the
 # base title, so "Song (Pt. 2)" meets Spotify's "Song, Pt. 2".
 _PART_GROUP = re.compile(r"(?:pt|part|vol|volume)\.?\s*\w+", re.IGNORECASE)
@@ -129,6 +137,15 @@ def fold(text: str) -> str:
     return text.strip()
 
 
+def _key(text: str) -> str:
+    """`fold`, or, for a name of punctuation alone ("!!!"), the name itself, casefolded.
+
+    `fold` turns "!!!" into nothing, and an artist or title that folds to
+    nothing would name no one: a playlist track by !!! could never be
+    confirmed, and would sit in `maybe` as "no artist to confirm".
+    """
+    return fold(text) or " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+
 def parse_title(title: str) -> tuple[str, frozenset[str]]:
     """Split a title into `(base, version_words)`, both folded.
 
@@ -137,6 +154,10 @@ def parse_title(title: str) -> tuple[str, frozenset[str]]:
     brackets are versions, so "(I Can't Get No) Satisfaction" keeps its own.
     """
     text = unicodedata.normalize("NFKC", title or "")
+    previous = None
+    while previous != text:
+        previous = text
+        text = _DOUBLED_GROUP.sub(r"\1\2)", text)
     text = _FEAT_BRACKET.sub(" ", text)
 
     versions: list[str] = []
@@ -168,7 +189,7 @@ def parse_title(title: str) -> tuple[str, frozenset[str]]:
         for word in fold(_FEAT_TAIL.sub("", " " + version)).split():
             if word not in NEUTRAL_VERSION_WORDS and not _YEAR.fullmatch(word):
                 words.add(word)
-    return fold(base) or fold(title or ""), frozenset(words)
+    return _key(base) or _key(title or ""), frozenset(words)
 
 
 def artist_keys(names: Iterable[Optional[str]]) -> frozenset[str]:
@@ -177,8 +198,10 @@ def artist_keys(names: Iterable[Optional[str]]) -> frozenset[str]:
     for name in names:
         if not name:
             continue
-        for candidate in [name, *_ARTIST_SEP.split(name)]:
-            key = fold(candidate)
+        for i, candidate in enumerate([name, *_ARTIST_SEP.split(name)]):
+            # Symbols alone name an artist only as the whole name: a piece of
+            # "+/-" split at its "/" is no one.
+            key = _key(candidate) if i == 0 else fold(candidate)
             if key.startswith("the "):
                 key = key[4:]
             if key and key not in PLACEHOLDER_ARTISTS:
@@ -239,6 +262,9 @@ def _readings(track: LocalTrack) -> list[_Reading]:
         halves = _DASH.split(title, maxsplit=1)
         if len(halves) == 2:
             readings.append(_reading(track, halves[1], halves[0], "artist in title tag"))
+        rest = _after_artists(title, artist)
+        if rest:
+            readings.append(_reading(track, rest, artist, "artist in title tag"))
     else:
         readings.append(_reading(track, stem, artist, "filename"))
     halves = _DASH.split(stem, maxsplit=1)
@@ -252,6 +278,45 @@ def _readings(track: LocalTrack) -> list[_Reading]:
     if scene:
         readings.append(_reading(track, scene[1], scene[0], "filename"))
     return [r for r in readings if r.base]
+
+
+_FEAT_LEAD = re.compile(r"(?:feat|ft|featuring)\b\.?\s*|(?:[,&+]|and\b|x\b)\s*", re.IGNORECASE)
+
+
+def _after_artists(title: str, artist: Optional[str]) -> str:
+    """The title tag with the file's own artists taken off its front, or "".
+
+    For a tag that repeats them with no dash to split at, "Disclosure Feat.
+    Eliza Doolittle You & Me (Flume Remix)" under the artist tag
+    "Disclosure/Eliza Doolittle/Flume": "You & Me (Flume Remix)". Only names
+    in the artist tag are taken, so a title merely starting with a word is
+    untouched, and "" when nothing is taken or nothing would be left.
+    """
+    if not artist:
+        return ""
+    names = {n.strip() for n in [artist, *_ARTIST_SEP.split(artist)] if n and n.strip()}
+    names = sorted(names, key=len, reverse=True)
+
+    def take_name(text: str) -> Optional[str]:
+        for name in names:
+            match = re.match(rf"{re.escape(name)}(?=[\s(\[]|$)\s*", text, re.IGNORECASE)
+            if match:
+                return text[match.end():]
+        return None
+
+    rest = take_name(title.strip())
+    if rest is None:
+        return ""
+    # Then any more of them, each after a "feat." or a list's separator.
+    while True:
+        lead = _FEAT_LEAD.match(rest)
+        after = take_name(rest[lead.end():]) if lead else None
+        if after is None:
+            break
+        rest = after
+    rest = rest.strip()
+    # "Artist - Title" is the dash reading's already.
+    return "" if _DASH.match(f" {rest}") else rest
 
 
 def _scene_fields(stem: str) -> Optional[tuple[str, str]]:

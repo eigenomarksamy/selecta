@@ -97,10 +97,11 @@ under [design](#design), and the regression harness reruns those baselines
   normalization `matching.py` runs on both cancels out there. The synthetic one
   spells them as Spotify would, and its `expected` column is the answer:
   dropping `extended` from `NEUTRAL_VERSION_WORDS` passes the self-playlist and
-  fails it. Measured on the clone: self-playlist 3,619 owned, 8 maybe, 0
+  fails it. Measured on the clone: self-playlist 3,621 owned, 6 maybe, 0
   missing, 1 mismatch of 3,628, every one explained by the matching rules
-  (the eighth `maybe`, a near title from a truncated tag, since F11);
-  synthetic 48 of 48 as built.
+  (one `maybe`, a near title from a truncated tag, since F11; two `owned`,
+  the artists `!!!` and `☺` made only of symbols, since F12); synthetic 48 of
+  48 as built.
 - **Verified**: the quick tier passes on the current tree, twice with identical
   hashes, and fails when `CLIP_RATE_PCT` is moved from 0.1 to 0.2 (clipping 7 to
   5 of the 40 files).
@@ -773,10 +774,14 @@ Spotify is reported here with the CSV advice, not as a failure.
   track; anything else in a version (a remixer, dub, vip) must agree. A part
   ("Pt. II") stays in the base title, even from a bracket it shares with a
   version. Artists split on `/` first among others (304 tags on the reference
-  clone list several artists that way), and on "and" as on `&`. Each file is
-  read several ways (tags, "Artist - Title" inside the title tag, the cleaned
-  filename at its first and last " - ", a spaceless scene name), because the
-  worst-tagged files are rips that only have the name in one place. **A near
+  clone list several artists that way), and on "and" as on `&`. An artist or
+  title made only of symbols (`!!!`) keeps its casefolded self as its key,
+  since folding it would leave nothing to confirm it by (plan, F12). A doubled
+  bracket, `((Varhat Remix))`, is read as one. Each file is read several ways
+  (tags, "Artist - Title" inside the title tag, the title tag with the file's
+  own artists taken off its front, the cleaned filename at its first and last
+  " - ", a spaceless scene name), because the worst-tagged files are rips that
+  only have the name in one place. **A near
   match is the last `maybe`, never `owned`** (plan, F11): with no file agreeing
   exactly, a file whose title is one or two letters off or has words added,
   *or* whose artist is part of the track's or one letter off, the rest

@@ -538,6 +538,36 @@ Each ticket's check is its *done when*.
   5:51, a near title; recorded with `--update`. The synthetic playlist passes
   with identical reports ([log](#log)).
 
+<a id="f12"></a>
+### F12 · `playlist-diff` misses tracks a doubled bracket, an artist in the title tag or an artist of symbols hides · s
+
+- **Where:** `features/playlist_diff/matching.py`.
+- **Problem:** a 14-track Spotify playlist against a folder of 3,873 files,
+  run in the browser build, reported 3 `missing` and 11 `maybe`, and four of
+  those rows are wrong. Three are matching bugs that a desktop run on the same
+  folder reproduces. `The Checkpoint - Varhat Remix` is `missing` because its
+  file's title tag is `The Checkpoint ((Varhat Remix))`, and a doubled bracket
+  is not read as a version, so the base title keeps "varhat remix".
+  `You & Me - Flume Remix` by Disclosure is `missing` because its file's title
+  tag repeats the artists with no dash to split at, `Disclosure Feat. Eliza
+  Doolittle You & Me (Flume Remix)`, and the "feat." rule cuts the rest of it,
+  leaving the base title "disclosure". `Slyd` by `!!!` is a `maybe`, "no artist
+  to confirm", because `fold` turns `!!!` into nothing on both sides. The
+  fourth, `...Baby One More Time` by Britney Spears, is `missing` only in the
+  browser build. A desktop run finds it `owned`, so the browser never
+  saw the file, whose name starts with dots.
+- **Change:** a doubled bracket is read as one. A reading of the title tag
+  with the file's own artists taken off its front, after any "feat." or list
+  separator, the artists the artist tag names and no others. An artist or
+  title made only of symbols keeps its casefolded self as its key instead of
+  folding to nothing.
+- **Done when:** on that playlist and folder, The Checkpoint, You & Me and
+  Slyd are `owned` on the desktop. The synthetic playlist stays 48 of 48 with
+  identical reports. Every self-playlist row that moves is explained and
+  recorded with `--update`. Why the browser build misses `...Baby One More
+  Time.mp3` is found, and fixed here or given its own ticket.
+- **Needs:** nothing. Before [G9](#g9), which moves this module to `core`.
+
 ### Deferred on purpose
 
 Two items are deferred on purpose. They are not tickets.
@@ -2528,6 +2558,17 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-05 · F12** · Added, from a playlist run in the browser build
+  with three tracks the folder has reported `missing` and Slyd by `!!!` as a
+  `maybe`. The three matching bugs are fixed in the working tree. Old and new
+  matching compared on the reference clone, 3,664 files: the self-playlist
+  moves from 3,619 to 3,621 `owned` and from 8 to 6 `maybe`, Slyd by `!!!` and
+  Utopia by `☺`, both artists made only of symbols. The synthetic playlist is
+  unchanged at 48 of 48. Still open: the harness's `--update`, and why the
+  browser build misses `...Baby One More Time.mp3`. Its issue is
+  [#75](https://github.com/eigenomarksamy/selecta/issues/75), `ready`, `bug`
+  and `s`.
 
 - **2026-12-05 · SET21, SET22** · Added, from the developer's idea of
   filtering the library by "the playlists to look through or not look
