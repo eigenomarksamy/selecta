@@ -32,7 +32,10 @@ suits you, then open a music folder in it.
    - in `selecta web`, click **Browse…**, open the folder, and click **Use
      this folder**, or type its path into the box.
 4. On the site, wait for **Picked:** and the number of audio files it found.
-   A large folder takes the browser a few seconds to list.
+   A large folder takes the browser a few seconds to list. Chrome and Edge
+   leave out a file or folder whose name starts with two dots, without
+   saying so: rename it first
+   ([Files the site leaves out](troubleshooting.md#files-the-site-leaves-out)).
 5. Click **Run selecta catalog**, or the command's own **Run** button. The job's
    page shows what it prints as it goes.
 

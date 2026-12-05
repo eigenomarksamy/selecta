@@ -21,6 +21,27 @@ The usual snags, and what to do about each.
 - **In `selecta web`, a path is refused:** check the drive is plugged in, or
   click **Browse…** and choose the folder instead of typing it.
 
+## Files the site leaves out
+
+Chrome and Edge do not hand the page some names at all, and say nothing
+about it. A file named like that is never read, and neither is anything in a
+folder named like that, so a track you have can come out **missing** in
+`playlist-diff`, or be absent from every report, with no error.
+
+- **Which names:** after its first dot is taken off, a name that still starts
+  with a dot, a space or `~`, or that ends with one. In practice that is a
+  name starting with two or more dots, `...Before Dawn.mp3` or an album folder
+  `...And Then`. One leading dot is fine, as in `.Hidden Track.mp3`, and so
+  are dots inside a name, as in `Mr. Blue.mp3`. Windows reserved names such
+  as `CON` or `NUL` are left out too.
+- **How to tell:** the count after **Picked:** is lower than the folder's
+  number of audio files, or a track you know is there comes out missing.
+- **What to do:** rename the file or folder so the name no longer starts with
+  two dots, for example `Artist - ...Before Dawn.mp3` or `Before Dawn.mp3`,
+  and pick the folder again. Or run the command in `selecta web` or on the
+  command line, which read every name
+  ([Where to run selecta](where-to-run.md)).
+
 ## A slow run
 
 - **`duplicates` and `quality` decode audio,** which takes time: about a

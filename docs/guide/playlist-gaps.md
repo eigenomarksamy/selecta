@@ -54,7 +54,11 @@ How much of the playlist is in the folder, and four tabs:
 
 - **Missing:** nothing in the folder comes close. **Open ↗** opens the track
   on Spotify, and **Copy … as a list** copies the tab's tracks as
-  `Artist - Title` lines, to paste into a shop's search.
+  `Artist - Title` lines, to paste into a shop's search. On the site in
+  Chrome or Edge, a track you do have can be missing because the browser
+  left its file out: a name starting with two dots, such as
+  `...Before Dawn.mp3`, is never handed to the page
+  ([Files the site leaves out](troubleshooting.md#files-the-site-leaves-out)).
 - **Maybe:** something close, listed with the file: a different version, a
   file with no artist tag to confirm it, or a title or artist that only
   nearly agrees. Play the file to decide.
