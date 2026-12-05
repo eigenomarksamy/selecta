@@ -62,7 +62,7 @@ work found.
 **Priority.** The dependency diagram puts the phases in three columns, which
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
 3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24–W26, W30, W31, C4, DOC2,
-DOC11, SCM2 and MIG2 are P2, and C5 is P3. F13 is P2 too, though in Phase 1: it names what a run already counts. SET1–SET6 and SET12, setcraft's first version,
+DOC11, SCM2, SCM11 and MIG2 are P2, and C5 is P3. F13 is P2 too, though in Phase 1: it names what a run already counts. SET1–SET6 and SET12, setcraft's first version,
 are P2, and so are SET17 and SET18, the developer's comments on it, and SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`. The rest of the SET lane is P3, SET19 included. A priority set in the Project
 overrides this.
 
@@ -2412,7 +2412,8 @@ The ecosystem's contract, in `meta-eigenomar`, is adding two standards that
 every repository adopts: the documents each one keeps, and how each one
 manages its source and delivers it. DOC2 and SCM2 adopt them here, each once
 its standard is designed, and until then their issues stay in the backlog.
-Like W15, they are outside both tracks.
+Like W15, they are outside both tracks. SCM11, added on 2026-12-05, asks
+whether the audio tools' Linux-or-WSL build stays as it is, and needs nothing.
 
 A third standard, `meta-eigenomar` ST3, makes GitHub's issues the home of
 every repository's backlog, and its decisions were made on 2026-11-27. MIG2
@@ -2453,6 +2454,20 @@ moves this plan's tickets there, once ST3 is built.
   `delivery` and `CLAUDE.md` say what runs, any workflow passes on `main`, and
   the ecosystem's validator passes.
 - **Needs:** the ecosystem's SCM strategy (`meta-eigenomar` ST2).
+
+<a id="scm11"></a>
+### SCM11 · Revisit the audio tools' WSL build · s
+
+- **Change:** decide whether `wasm/build.sh` stays a Linux-or-WSL build run by
+  hand, with its output committed in `wasm/prebuilt/`, or moves to something
+  cleaner: a CI job that builds the modules or checks the committed ones, a
+  pinned container image, or another way. Weigh the setup and running cost
+  against how rarely `wasm/` changes, and keep Cloudflare's build from running
+  Emscripten.
+- **Done when:** the outcome is recorded here: the build stays as it is, with
+  the reason, or another solution is chosen and a ticket for it is added.
+  Staying as it is counts as done.
+- **Needs:** nothing. **After:** [SCM2](#scm2), if CI is the answer.
 
 <a id="mig2"></a>
 ### MIG2 · The backlog moves into GitHub issues · m
@@ -2508,7 +2523,7 @@ The top row leads to the writers and the bottom row to the network features.
 The two tracks are independent, so they can be worked in parallel, and there is
 no arrow between them. No phase has a date yet. The gates in the decisions
 table below sit inside the phases, not between the boxes. W15–W18, W24–W26, W30, W31, C4, C5, the
-SET lane, DOC2, DOC11, SCM2 and MIG2 are outside both tracks. An arrow is a hard need only for the tickets of its phase
+SET lane, DOC2, DOC11, SCM2, SCM11 and MIG2 are outside both tracks. An arrow is a hard need only for the tickets of its phase
 that use what it carries ([How this plan works](#how-this-plan-works)).
 
 ## Open decisions
@@ -2589,6 +2604,13 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-05 · SCM11** · Added at the developer's request: revisit the
+  audio tools' Linux-or-WSL build, committed in `wasm/prebuilt/`, and keep it
+  or choose another way. It needs nothing, and comes after SCM2 if CI is the
+  answer. P2, as SCM2 is. Its issue is
+  [#77](https://github.com/eigenomarksamy/selecta/issues/77), `ready`, `infra`
+  and `s`.
 
 - **2026-12-05 · F13** · Added at the developer's request, from what H5b's
   slow tier found: `rekordbox` trusts the paths a library holds and names no
