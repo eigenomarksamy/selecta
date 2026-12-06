@@ -32,6 +32,7 @@ does.
 | SET | Outside the phases: setcraft, composing and documenting DJ sets in the page |
 | DOC | Outside the phases: the product's documents, vision, architecture, design, testing strategy, and verification and validation, and the user guide |
 | SCM | Outside the phases: source control and delivery, CI, branching, protection, releases and versioning |
+| QA | Outside the phases: quality, the tests and the CI that runs them on every pull request |
 | D | Decisions. These are not tickets |
 
 **Ids.** Tickets keep the ids they were first planned under, so V starts at V1
@@ -992,7 +993,7 @@ Every ticket in this phase needs [H5d](#h5d).
 These need none of the phases, so any of them can land at any time: W15–W18, W24,
 small changes to the page, W25, a snapshot of the page's work, W26, the page's redesign, W30 and
 W31, the reports the tab keeps, opens and downloads, the C lane, a new command that makes MP3s from
-lossless files, and the SET lane, setcraft.
+lossless files, the SET lane, setcraft, and the QA lane, a unit suite run on every pull request.
 
 <a id="w15"></a>
 ### W15 · A button back to eigenomar.com · xs · *done*
@@ -2426,6 +2427,44 @@ overwhelming, as a list of how-tos per use case.
   `build_browser.py --no-install` pass, and `_headers` is unchanged. The live
   site's one console error is Cloudflare's injected script, as before.
 
+### The QA lane: tests on every pull request
+
+Added on 2026-12-06 at the developer's request: `main` accepts outside changes
+only through a pull request, and a pull request is safe to merge only once its
+checks have run the tests. QA's numbers are shared across the ecosystem, so
+the lane starts at QA3. It needs none of the phases, and the harness stays
+the check of real runs ([H5](#h5)).
+
+<a id="qa3"></a>
+### QA3 · A unit suite for the Python package, run on every pull request · m
+
+- **Change:** the Python package has no unit tests. Changes are checked by
+  running the tools on real inputs and by `harness/regress.py`, which needs the
+  reference clone and real music. A pull request from outside can't run either
+  of these, so its CI could check only `frontend/`'s `npm test`. Add a pytest
+  suite that needs no music library, no Rekordbox database and no network:
+  - **`core`:** `text`, `paths`, `grouping`, `tags`, `track`, `report` and
+    `playlist`, on small inputs written in the tests. `pdb` and `anlz` parse
+    made-up fixtures. `duplicates` groups made-up tracks.
+  - **`features`:** `playlist_diff`'s matching and checks, `quality`'s
+    `compare` and `claims`, with every issue kind `compare.py` raises, and
+    `catalog`'s exporter, on fixture tracks.
+  - **The CLI:** each command's `--help`, and each command's refusal of a
+    missing input with exit 2.
+  - Generated audio fixtures where a test needs a file, such as a few seconds
+    of silence or a sine wave written by the test. No real track is committed.
+  - `.github/workflows/ci.yml` runs pytest and `frontend/`'s `npm test` and
+    build on every push and on every pull request to `main`, on
+    `ubuntu-latest`, with its job summary. Its jobs are required checks of
+    `main`'s ruleset. `harness/regress.py` stays local, since it reads the
+    reference clone.
+- **Needs:** nothing.
+- **Done when:** the suite passes on Windows and on Linux in under a minute,
+  with no music, database or network. A pull request to `main` runs the
+  workflow and passes, and the ruleset lists its jobs as required. CLAUDE.md's
+  "There is no unit test suite, linter config or CI" line is replaced with the
+  test command and what CI runs, and `project.yaml`'s `delivery.ci` says so.
+
 ## Ecosystem standards
 
 The ecosystem's contract, in `meta-eigenomar`, is adding two standards that
@@ -2543,7 +2582,7 @@ The top row leads to the writers and the bottom row to the network features.
 The two tracks are independent, so they can be worked in parallel, and there is
 no arrow between them. No phase has a date yet. The gates in the decisions
 table below sit inside the phases, not between the boxes. W15–W18, W24–W26, W30, W31, C4, C5, the
-SET lane, DOC2, DOC11, SCM2, SCM11 and MIG2 are outside both tracks. An arrow is a hard need only for the tickets of its phase
+SET lane, DOC2, DOC11, SCM2, SCM11, MIG2 and QA3 are outside both tracks. An arrow is a hard need only for the tickets of its phase
 that use what it carries ([How this plan works](#how-this-plan-works)).
 
 ## Open decisions
@@ -2624,6 +2663,13 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-06 · QA3** · Added at the developer's request, from a session in
+  `meta-eigenomar`, in a new lane outside the phases: a unit suite for the
+  Python package that needs no music, database or network, run in CI with
+  `frontend/`'s tests on every pull request, now that `main` accepts outside
+  changes only through a pull request. It needs nothing. Its issue is
+  [#79](https://github.com/eigenomarksamy/selecta/issues/79), `ready`, `infra` and `m`.
 
 - **2026-12-05 · F12** · Done: The Checkpoint, You & Me and Slyd are `owned`
   on that playlist's folder. `...Baby One More Time` was left out by Chrome's
