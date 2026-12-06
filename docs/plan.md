@@ -62,9 +62,9 @@ work found.
 
 **Priority.** The dependency diagram puts the phases in three columns, which
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
-3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24–W26, W30, W31, C4, DOC2,
-DOC11, SCM2, SCM11 and MIG2 are P2, and C5 is P3. F13 is P2 too, though in Phase 1: it names what a run already counts. SET1–SET6 and SET12, setcraft's first version,
-are P2, and so are SET17 and SET18, the developer's comments on it, and SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`. The rest of the SET lane is P3, SET19 included. A priority set in the Project
+3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, W25, W30, W31, C4, DOC2,
+DOC11, SCM2, SCM11, MIG2 and QA3 are P2, W26, the page's redesign, is P1, and C5 is P3. F13 is P2 too, though in Phase 1: it names what a run already counts. V12 is P2, though in Phase 0. SET1–SET6 and SET12, setcraft's first version,
+are P2, and so are SET17 and SET18, the developer's comments on it, SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`, and SET19, BPM and key from the audio, which the developer raised. The rest of the SET lane is P3. A priority set in the Project
 overrides this.
 
 **Adding work.** A new ticket takes the next number in its lane. A split ticket
@@ -2664,6 +2664,11 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-12-06 · plan** · The priorities follow the Project, where the
+  developer raised W26 to P1 and SET19 to P2, and F12 to P1, which its
+  phase already gave it. The paragraph also says what the Project already
+  held: V12 is P2, though in Phase 0, and QA3, in a lane outside the phases,
+  is P2.
 - **2026-12-06 · QA3** · Added at the developer's request, from a session in
   `meta-eigenomar`, in a new lane outside the phases: a unit suite for the
   Python package that needs no music, database or network, run in CI with
