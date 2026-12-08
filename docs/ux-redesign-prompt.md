@@ -87,7 +87,9 @@ the fundamental question answered by this domain is:
 
 > which tracks belong together?
 
-#### setcraft
+#### setcraft, within curation
+
+setcraft is part of curation, not a domain of its own (settled 2026-12-09, W26): curation decides which tracks belong together, and setcraft, its section for sets, puts them in order.
 
 purpose: compose, sequence, validate and document dj sets.
 
@@ -108,7 +110,7 @@ the fundamental question answered by this domain is:
 
 > in what order should i play my music?
 
-preserve setcraft as a recognizable product identity within selecta.
+setcraft keeps its name as curation's section for sets.
 
 #### interoperability
 
@@ -156,8 +158,7 @@ establish clear distinctions between the domains:
 | domain | responsibility |
 |---|---|
 | library | understanding and maintaining the collection |
-| curation | selecting and organizing tracks |
-| setcraft | sequencing tracks for performance |
+| curation | selecting and organizing tracks, and in setcraft, sequencing them for performance |
 | interoperability | transferring and adapting music between ecosystems |
 | insights | extracting knowledge from music and its associated data |
 
@@ -197,13 +198,11 @@ selecta
 │   ├── intelligent playlists
 │   ├── spotify playlists
 │   ├── playlist comparison
-│   └── rediscover
-│
-├── setcraft
-│   ├── overview
-│   ├── my sets
-│   ├── create a set
-│   └── import a set
+│   ├── rediscover
+│   └── setcraft
+│       ├── my sets
+│       ├── create a set
+│       └── import a set
 │
 ├── interoperability
 │   ├── overview
@@ -320,7 +319,7 @@ proposed entry points:
 |---|---|
 | manage my library | library |
 | curate music | curation |
-| build a dj set | setcraft |
+| build a dj set | curation, setcraft |
 | prepare a dj usb | interoperability |
 | explore my music | insights |
 
@@ -595,7 +594,7 @@ preserve and refine the existing visual identity:
 - understated surface differentiation.
 - subtle borders.
 - restrained purple accents.
-- lowercase interface terminology.
+- lowercase interface terminology (settled 2026-12-09, W26): the page's own text, by the one rule in `styles.css` that does it today, while what selecta read from a source, errors and progress keep their case.
 - monospace typography where it serves a technical purpose.
 - clean, functional layouts.
 - minimal decoration.
@@ -715,7 +714,7 @@ the preliminary mapping is:
 | playlist-diff | curation | playlist comparison |
 | playlist-export | curation | spotify playlists |
 | library | shared functionality | import library |
-| sets | setcraft | my sets |
+| sets | curation, setcraft | my sets |
 | jobs | workspace | activity |
 | reports | workspace | reports |
 | guide | resources | guide |
@@ -927,7 +926,6 @@ potential decision areas include:
 - final functional domain names and boundaries.
 - whether insights should be an independent domain.
 - the distinction between tools, workflows and shared capabilities.
-- the relationship between setcraft and curation.
 - single-source versus multi-source session management.
 - normalized track identity.
 - source-of-truth management.
@@ -940,6 +938,8 @@ potential decision areas include:
 - responsive design requirements.
 - the relationship between web and cli functionality.
 - the appropriate implementation sequence.
+
+three are already settled, on 2026-12-09, and recorded in W26, so a run builds on them rather than reopening them: the navigation is grouped by what the user wants to do, not by command; setcraft sits inside curation; and the page's own text stays lowercase, as today.
 
 for each decision, provide:
 

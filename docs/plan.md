@@ -1363,17 +1363,20 @@ light and dark from the system's setting.
     beside it. It covers:
     - **the look:** type, spacing, colour in light and dark, and the parts
       every page uses: buttons, fields, tables, notices, tabs and empty states;
-    - **the structure:** what the sidebar is grouped by, by command or by what
-      the user wants to do as the guide's index is; where setcraft, Jobs,
-      Reports and the guide sit; the home page; and how a command's form, its
-      run and its report lead from one to the next;
+    - **the structure:** the sidebar grouped by what the user wants to do, as
+      the guide's index is, not by command, with every command still one step
+      away; setcraft inside the group for curating music, not a group of its
+      own; where Jobs, Reports and the guide sit; the home page; and how a
+      command's form, its run and its report lead from one to the next;
     - **each kind of page:** a command's form, a run, each report view, the
       report list, setcraft's sets, a set and its library, and the guide;
     - **what stays:** the eigenomar tab icon (shared decision SD5), the routes
-      the guide and bookmarks link, and whether the page's text stays
-      lowercase.
+      the guide and bookmarks link, and the page's own text in lowercase, by
+      the one rule in `styles.css` that does it today, with what selecta read
+      from a source, errors and progress keeping their case.
 
-    It becomes the design document `project.yaml` names, which [DOC2](#doc2)
+    The developer settled the sidebar's grouping, setcraft's place and the
+    lowercase text on 2026-12-09. It becomes the design document `project.yaml` names, which [DOC2](#doc2)
     then counts. The ticket's size is set when it is approved.
   - **The page rebuilt to it,** every kind of page, in both builds alike.
   - **What it keeps:** no new dependency, the page has React alone, so no
@@ -2812,6 +2815,10 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-12-09 · W26** · Three of its design questions settled by the
+  developer: the sidebar is grouped by what the user wants to do, not by
+  command; setcraft sits inside the group for curating music rather than as a
+  group of its own; and the page's own text stays lowercase, as today.
 - **2026-12-08 · G13, G17, G18, W33** · Added at the developer's request, for
   automatic tagging as OneTagger does it: Phase 5 becomes enrichment and
   tagging. G12's report, now `selecta enrich`, proposes a value for each field
