@@ -24,7 +24,7 @@ does.
 | H | Phase 2: the regression harness |
 | S | Phase 3: the state root |
 | L | Phase 4: the library manager |
-| G | Phase 5: genre enrichment. G0 comes before Phases 5 and 6 |
+| G | Phase 5: genre enrichment and tagging. G0 comes before Phases 5 and 6 |
 | R | Phase 6: `dig`, records not yet in the library |
 | X | Phase 7: export to Traktor and Serato |
 | C | Outside the phases: `convert`, new audio files made from the library's |
@@ -63,7 +63,7 @@ work found.
 **Priority.** The dependency diagram puts the phases in three columns, which
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
 3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, W25, W30, W31, C4, DOC2,
-DOC11, SCM2, SCM11, MIG2 and QA3 are P2, W26, the page's redesign, is P1, and C5 is P3. F13 is P2 too, though in Phase 1: it names what a run already counts. V12 is P2, though in Phase 0. SET1–SET6 and SET12, setcraft's first version,
+DOC11, SCM2, SCM11, MIG2 and QA3 are P2, W26, the page's redesign, is P1, and C5 and W33, which reviews Phase 5's report, are P3. F13 is P2 too, though in Phase 1: it names what a run already counts. V12 is P2, though in Phase 0. SET1–SET6 and SET12, setcraft's first version,
 are P2, and so are SET17 and SET18, the developer's comments on it, SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`, and SET19, BPM and key from the audio, which the developer raised. The rest of the SET lane is P3. A priority set in the Project
 overrides this.
 
@@ -829,7 +829,7 @@ so for them H5 is an *after*.
 - **Needs:** [L12](#l12), [L13](#l13), [L14](#l14). [D2](#open-decisions) is decided:
   hand off first.
 
-## Phases 5 and 6 — Genre enrichment, then `dig`
+## Phases 5 and 6 — Enrichment and tagging, then `dig`
 
 Build enrichment first, as a read-only report. `dig` cannot score a result as a
 percentile within its genre until the genres of the owned tracks are known. Both
@@ -842,17 +842,42 @@ code in `core`: source adapters ([G10](#g10)) and the same-track matcher
 
 - **Change:** re-verify the README's source table, because access rules move.
   Spotify's February 2026 changes are the precedent: 10 results per search page,
-  `popularity` gone for new apps, 5 users per app.
+  `popularity` gone for new apps, 5 users per app. Add AcoustID, which
+  identifies a recording by its Chromaprint fingerprint ([G17](#g17)), and say
+  whether Spotify's audio features (energy, danceability, mood) are open to a
+  new app at all.
 - **Done when:** the README's source table gives each source's current access
-  rules and the date they were checked.
+  rules and the date they were checked, AcoustID's row included.
 - **Needs:** nothing.
 
-### Phase 5 — Genre enrichment
+### Phase 5 — Genre enrichment and tagging
+
+The developer's request (2026-12-08): selecta tags the library's files
+automatically, as [OneTagger](https://github.com/Marekkon5/onetagger) does. Its
+features are the model, not its code: it is GPL-3.0, and the browser build would
+distribute anything linked in, as for rbxport. Phase 5 does it in two steps, so
+that no read-only command writes:
+
+- **`selecta enrich` proposes** ([G12](#g12)). It identifies each track and
+  writes one report row per track: what its tags say now, what the sources
+  propose, and where each value came from. Tracks are identified by their tags
+  through the matcher, then by their file name, then by fingerprint
+  ([G17](#g17)). Rekordbox's own analysis is a source too, for BPM and key
+  ([G18](#g18)).
+- **`selecta tag` writes** ([G13](#g13)). It applies a report the user has
+  reviewed, by hand or on the page ([W33](#w33)), to the files it names, and
+  nothing else.
+
+Neither runs in the browser build at first: the sources would add origins to
+`connect-src`, and whether they allow CORS is unchecked, as for `dig`
+([R15](#r15)).
 
 The tickets that call a source need [S5](#s5)'s cache and [G0](#g0)'s source
-table: G11, and G12 through it. G10 needs G0, which says which sources need keys,
-and S5 is an *after* for it. G9 moves code and calls no source, so for it both
-are an *after*.
+table: G11 and G17, and G12 through G11. G10 needs G0, which says which sources
+need keys, and S5 is an *after* for it. G9 moves code and calls no source, so
+for it both are an *after*, and G18 reads only local files. G13 writes, so it
+needs [H5d](#h5d)'s writer fixtures, the one need between the two tracks of
+[Sequence and dependencies](#sequence-and-dependencies).
 
 <a id="g9"></a>
 #### G9 · Move the matcher · xs
@@ -882,21 +907,113 @@ are an *after*.
 - **Needs:** [G10](#g10), [S5](#s5), [G0](#g0).
 
 <a id="g12"></a>
-#### G12 · The report · s
+#### G12 · The report · m
 
-- **Change:** one CSV row per track: path, MusicBrainz IDs, Discogs styles,
-  Last.fm tags, and which source and match gave each value.
+- **Change:** a new feature, `selecta enrich <path>`, writes one CSV row per
+  track: path, how the track was identified (its tags or its file name) and
+  how sure the match is, MusicBrainz IDs, Discogs styles and Last.fm tags. For
+  each field `selecta tag` can write, genre, label, catalogue number, year and
+  ISRC, the row holds two columns: the value the file has now and the value
+  proposed, with the source and match that gave it. A proposed value is
+  empty where no source has one. The proposed column is what [G13](#g13)
+  writes, so editing or clearing it is the review.
 - **Done when:** the report is written for the reference clone with those
-  columns, and the command writes nothing else.
+  columns, the [log](#log) records how many tracks each route identified and
+  how many it did not, out of how many, and the command writes nothing else.
 - **Needs:** [G9](#g9), [G11](#g11).
 
-<a id="g13"></a>
-#### G13 · Writing tags back · tbd · parked
+<a id="g17"></a>
+#### G17 · Identify a track by its fingerprint: AcoustID · m
 
-- **Change:** comes later, as a separate writer command, and only on request.
-- **Done when:** the writer is its own command, and its tests pass on H5d's
-  fixtures without touching an original file.
-- **Needs:** [G12](#g12), [H5d](#h5d), and your request. Parked until then.
+- **Change:** a track the matcher cannot identify from its tags or its file
+  name is looked up at AcoustID by its Chromaprint fingerprint, which returns
+  MusicBrainz recording IDs, and G11's MusicBrainz adapter takes it from there.
+  AcoustID wants the compressed fingerprint, so the lookup runs `fpcalc -json`
+  without `-raw`, which compresses it itself. pyacoustid stays out, as
+  CLAUDE.md's note on `fingerprint.py` requires, and `duplicates`' raw
+  fingerprints are unchanged. AcoustID is an adapter behind G10's interface:
+  its key, an application key, comes from an environment variable, its answers
+  go to S5's cache, and it keeps the rate limit G0 records. Without the key,
+  the route is skipped and the report says so.
+- **Done when:** the report's identification column says `fingerprint` for the
+  tracks found that way. On the reference clone, every track the tags and file
+  names leave unidentified is tried, and the [log](#log) records how many
+  AcoustID identified, out of how many. A run with no key set completes on the
+  other routes and names the skipped one.
+- **Needs:** [G12](#g12), [G10](#g10), [S5](#s5), [G0](#g0).
+
+<a id="g18"></a>
+#### G18 · BPM and key from Rekordbox's analysis · s
+
+- **Change:** files rarely carry a BPM tag, and only Rekordbox's analysis has
+  one ([SET18](#set18) measured 1,850 of the reference USB's 3,664 tracks
+  without one). A local source behind G10's interface reads BPM and key from
+  `master.db` or a USB's `export.pdb`, through the readers [SET3](#set3) moved
+  to `core`, matched by path, then by the matcher. It needs no key and calls
+  no network. The report gains `bpm` and `key` to its writable fields, the key
+  in the notation Rekordbox shows, such as `F#m`, which is what ID3's `TKEY`
+  holds. SET18 does the same for the page's library, in TypeScript. This is
+  the Python side, for the files' tags.
+- **Done when:** the reference clone's report, read with the USB's
+  `export.pdb`, proposes a BPM and a key for every track the `export.pdb` has
+  one for, and the [log](#log) records the counts.
+- **Needs:** [G12](#g12).
+
+<a id="g13"></a>
+#### G13 · Writing tags back · l
+
+- **Change:** a writer command, `selecta tag <report>`, applies a G12 report to
+  the files it names. A cleared proposed value writes nothing. It writes
+  through mutagen, already a dependency: ID3 for MP3, WAV and AIFF, Vorbis
+  comments for FLAC, and MP4 atoms for M4A. `--dry-run` prints what each file
+  would get and writes nothing. It is the first command that modifies an audio
+  file, so it adds two guards to the rule every writer keeps:
+  - **The audio is untouched:** it hashes each file's audio stream before and
+    after writing, and restores the file if the hash moved. How it hashes is
+    this ticket's choice.
+  - **A run can be undone:** before writing a file, it records the file's tags
+    as they were in the state root ([S5](#s5)), and `selecta tag --undo <run>`
+    restores them.
+- **Done when:** on H5d's 12 tracks, with one file of each format it writes
+  added to the fixtures if the 12 lack it, a report writes the fields it names
+  and no other, every copy's audio-stream hash is unchanged, and `--undo`
+  restores every copy's tags as mutagen reads them back. The same command
+  pointed at an original fails before it writes, as H5d's helper checks.
+- **Needs:** [G12](#g12), [H5d](#h5d), [S5](#s5), and the three decisions below.
+  **After:** [G17](#g17), [G18](#g18).
+
+##### needs: three decisions
+
+1. **What the writer writes to.** Its files only, or its files and
+   `master.db`? proposed: its files only, and Rekordbox takes the change
+   through its own *Reload Tag*, as [D2](#open-decisions)'s "hand off first"
+   decided for playlists. A write to `master.db` waits for [L5](#l5).
+
+   why: Rekordbox keeps each track's metadata in `master.db` and does not read
+   a file's tags again after the import. A writer of the files alone leaves the
+   two disagreeing until the tags are reloaded, and a writer of both is a
+   database writer too, with every guard that brings.
+
+   open
+2. **Which ID3 version it writes.** proposed: the version each file already
+   has, and ID3v2.3 for a file without one, as [C4](#c4) writes, because every
+   player reads it.
+
+   why: mutagen saves ID3v2.4 unless told otherwise, so saving a v2.3 file
+   would change its version silently, and a reader of v2.3 alone can then miss
+   the frames it wrote.
+
+   open
+3. **What a proposed value replaces.** Only an empty field, or any value?
+   proposed: only an empty field by default. Replacing a value takes naming the
+   field, `--replace genre`, and the dry run lists each value it would replace.
+
+   why: a value already in a file may be the user's own choice, and the sources
+   are often less specific than it is. A default that replaces would lose those
+   values across the whole library in one run, and only the undo would get them
+   back.
+
+   open
 
 ### Phase 6 — `dig`
 
@@ -1379,6 +1496,29 @@ in a new tab.
   and the browser CSP is unchanged.
 - **Needs:** nothing. W30 counts what it opens once W30 is done, and either
   can come first.
+
+<a id="w33"></a>
+### W33 · Review an enrichment report on the page, row by row · m
+
+The page's half of the request behind [Phase 5](#phase-5--genre-enrichment-and-tagging)'s
+tagging (2026-12-08), as OneTagger's manual tagging screen is to its
+auto-tagger: a report from [G12](#g12) is long, and reviewing it in a
+spreadsheet is the step most likely to be skipped.
+
+- **Change:** `enrich`'s report opens in a view of its own, one row per track,
+  each proposed value beside the file's current one, with its source and how
+  sure the match is. A value can be accepted, changed or cleared, row by row or
+  for every row a filter shows, such as one source or one match strength. The
+  reviewed report downloads through [W31](#w31)'s *Download*, and
+  `selecta tag` takes it. The page writes nothing itself, so `selecta web`
+  keeps [D7](#open-decisions)'s rule that it writes only snapshots.
+- **Done when:** in both builds, a report of the reference clone opens; a value
+  accepted, one changed and one cleared come out so in the downloaded report;
+  and `selecta tag --dry-run` on it lists exactly those changes. Every control
+  works by keyboard, at a phone's width without sideways scrolling, in light
+  and dark, with no console error. `npm run build`, `npm test` and `python
+  build_browser.py --no-install` pass, and the browser CSP is unchanged.
+- **Needs:** [G12](#g12), [G13](#g13), [W31](#w31).
 
 ### The C lane: `convert`
 
@@ -2571,17 +2711,19 @@ flowchart LR
   subgraph network["the network features"]
     direction LR
     P0["Phase 0 · verify<br/>V1, V3–V9, V12"] -->|"V1: real login checked"| P3["Phase 3 · state root<br/>S5"]
-    P3 -->|"cache"| P5["Phase 5 · genre enrichment<br/>G0 and G9–G13"]
+    P3 -->|"cache"| P5["Phase 5 · enrichment and tagging<br/>G0, G9–G13, G17, G18"]
     P5 -->|"genres for scoring"| P6["Phase 6 · dig<br/>R11–R15"]
   end
+  P2 -.->|"fixtures for G13"| P5
   classDef foundation stroke-width:3px
   class P2,P3 foundation
 ```
 
 The top row leads to the writers and the bottom row to the network features.
-The two tracks are independent, so they can be worked in parallel, and there is
-no arrow between them. No phase has a date yet. The gates in the decisions
-table below sit inside the phases, not between the boxes. W15–W18, W24–W26, W30, W31, C4, C5, the
+The two tracks are independent, so they can be worked in parallel. The one
+arrow between them is a need of one ticket: G13, the tag writer, needs H5d's
+writer fixtures. No phase has a date yet. The gates in the decisions
+table below sit inside the phases, not between the boxes. W15–W18, W24–W26, W30, W31, W33, C4, C5, the
 SET lane, DOC2, DOC11, SCM2, SCM11, MIG2 and QA3 are outside both tracks. An arrow is a hard need only for the tickets of its phase
 that use what it carries ([How this plan works](#how-this-plan-works)).
 
@@ -2589,7 +2731,10 @@ that use what it carries ([How this plan works](#how-this-plan-works)).
 
 These are yours to make. Each one blocks only the tickets in its row. When one
 is made, its outcome and date go in its row, and the [log](#log) records it.
-D1–D4 were made on 2026-11-13, D5–D6 on 2026-11-24 and D7 on 2026-11-30, so none is open today.
+D1–D4 were made on 2026-11-13, D5–D6 on 2026-11-24 and D7 on 2026-11-30, so none in the table is open today.
+A decision added since 2026-12-08 is written in its ticket's section instead, under a heading
+starting `needs:`, in the shape the ecosystem's decision register reads: [G13](#g13)'s three,
+G13.d1–G13.d3, are open.
 
 | Id | Decision | Options | Recommendation | Blocks | Outcome |
 | --- | --- | --- | --- | --- | --- |
@@ -2609,6 +2754,9 @@ D1–D4 were made on 2026-11-13, D5–D6 on 2026-11-24 and D7 on 2026-11-30, so 
 - **A bug in a writer loses library data.** Four things guard against it: each
   writer is its own command, it backs up first, it refuses to run while
   Rekordbox has the file open, and its tests run on fixtures only ([H5d](#h5d)).
+  The tag writer, [G13](#g13), is the first to modify audio files, and adds two
+  more: it checks that each file's audio stream is unchanged after writing, and
+  keeps the tags it replaced so that a run can be undone.
 - **A long browser run stalled once, for no known cause.** One whole-library
   `duplicates` run stalled on 2026-10-24, and the three runs since have
   finished ([V6](#v6)).
@@ -2663,6 +2811,19 @@ signals, are unchecked on Linux. CI could only install and build here, because
   (`.gitattributes`).
 
 ## Log
+
+- **2026-12-08 · G13, G17, G18, W33** · Added at the developer's request, for
+  automatic tagging as OneTagger does it: Phase 5 becomes enrichment and
+  tagging. G12's report, now `selecta enrich`, proposes a value for each field
+  the writer can write, beside the file's current one, and grows from s to m.
+  G17 identifies by AcoustID fingerprint the tracks the tags and file names
+  leave unidentified, and G0 adds AcoustID to the source table. G18 proposes
+  BPM and key from Rekordbox's analysis. G13 is no longer parked: it is
+  `selecta tag`, which applies a reviewed report, sized l, with three decisions
+  open, G13.d1–G13.d3, the first decisions written in the shape the ecosystem's
+  decision register reads. W33 reviews the report on the page. All are P3, as
+  their phase and C5 are. G13's need of H5d is the one arrow between the two
+  tracks.
 
 - **2026-12-06 · plan** · The priorities follow the Project, where the
   developer raised W26 to P1 and SET19 to P2, and F12 to P1, which its
