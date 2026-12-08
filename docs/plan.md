@@ -2823,7 +2823,15 @@ signals, are unchecked on Linux. CI could only install and build here, because
   open, G13.d1–G13.d3, the first decisions written in the shape the ecosystem's
   decision register reads. W33 reviews the report on the page. All are P3, as
   their phase and C5 are. G13's need of H5d is the one arrow between the two
-  tracks.
+  tracks. The new issues are G17's
+  [#80](https://github.com/eigenomarksamy/selecta/issues/80), G18's
+  [#81](https://github.com/eigenomarksamy/selecta/issues/81) and W33's
+  [#82](https://github.com/eigenomarksamy/selecta/issues/82), `blocked`,
+  `feature`, and `m`, `s` and `m`. G12's
+  [#21](https://github.com/eigenomarksamy/selecta/issues/21) is sized `m`, and
+  G13's [#22](https://github.com/eigenomarksamy/selecta/issues/22) `l`, now
+  blocked by S5's [#11](https://github.com/eigenomarksamy/selecta/issues/11)
+  too.
 
 - **2026-12-06 · plan** · The priorities follow the Project, where the
   developer raised W26 to P1 and SET19 to P2, and F12 to P1, which its
