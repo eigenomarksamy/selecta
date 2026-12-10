@@ -2495,6 +2495,48 @@ a wizard, so [SET21](#set21)'s filter can find them by it.
   pass, and the browser CSP is unchanged.
 - **Needs:** SET21, whose filter offers it and lists what it makes.
 
+<a id="set23"></a>
+### SET23 · Export the pool, with the order or alone · s
+
+A set's playlist exports ([SET12](#set12)), text, `.m3u8` and HTML, hold the
+order's chosen tracks and nothing else. The pool leaves the tab only inside
+setcraft's own file ([SET5](#set5)), which no player reads. The developer's
+request (2026-12-10): one export with the pool and the order, and another
+with the set alone.
+
+- **Change:** a choice of tracks in the set's *Export* section, beside the
+  format, for all three formats alike.
+  - **The order,** as today, and the default.
+  - **The order, then the pool:** the pool's tracks after the order's, in the
+    pool's own order. In text and HTML they come under a heading of their
+    own, unnumbered, since a pool track has no position; HTML gives them a
+    table of their own, with the same columns. An `.m3u8` has no sections, so
+    a comment line, `# pool`, which players skip, comes between the two, and
+    Rekordbox reads one playlist with the order first.
+  - **The pool alone,** to take the tracks being considered into Rekordbox as
+    a playlist before they are ordered.
+  - **Placeholders** for empty slots stay the order's alone. A pool track is
+    exported from its copy, as the order's are, and one without a file is left
+    out of the `.m3u8` and listed, as the order's are. The folders the
+    `.m3u8` asks for, for a library read in the tab, include the pool's.
+  - **The file name says which:** `<name>.m3u8`, `<name> (with pool).m3u8`
+    and `<name> (pool).m3u8`, and the same for `.txt` and `.html`.
+  - **The choice is kept with the set,** in `settings.export`, read
+    defensively as its other choices are, so it survives a reload and travels
+    in the set's file, and SET5's format stays at version 1. With an empty
+    pool, the two choices that include it say so and export nothing more.
+- **Done when:** tests cover each choice in each format: the heading and the
+  comment line, the pool unnumbered, placeholders with and without the pool,
+  an empty pool, a pool track without a file, and the folders asked for when
+  only the pool has a track read in the tab. In both builds, the choice
+  survives a reload and an export and import of the set's file, by mouse and
+  by keyboard alone, at a phone's width without sideways scrolling, in light
+  and dark, with no console error. Rekordbox imports the order-then-pool and
+  the pool-alone `.m3u8` as playlists with every track, checked by the
+  developer. The how-to on building a set says how to use it. `npm run
+  build` and `npm test` pass, and the browser CSP is unchanged.
+- **Needs:** nothing.
+
 ### The user guide
 
 The README is a reference: it says what every command and flag does, in the
@@ -2860,6 +2902,12 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-12-10 · SET23** · Added from the developer's question, "a way to
+  export the pool + order and another to export set only": the playlist
+  exports hold the order alone, and the pool leaves the tab only in
+  setcraft's own file. SET23 adds the order then the pool, and the pool
+  alone, to all three formats, and needs nothing. It is P3, as most of the
+  lane. Its issue is to come.
 - **2026-12-10 · W34** · Added from the developer's idea, "allow sorting by
   each of the parameters in the reports of selecta": the plain table sorts by
   any column already, so W34 brings the quality, duplicates and playlist diff
