@@ -2907,7 +2907,9 @@ signals, are unchecked on Linux. CI could only install and build here, because
   exports hold the order alone, and the pool leaves the tab only in
   setcraft's own file. SET23 adds the order then the pool, and the pool
   alone, to all three formats, and needs nothing. It is P3, as most of the
-  lane. Its issue is to come.
+  lane. Its issue is
+  [#84](https://github.com/eigenomarksamy/selecta/issues/84), `ready`,
+  `feature` and `s`.
 - **2026-12-10 · W34** · Added from the developer's idea, "allow sorting by
   each of the parameters in the reports of selecta": the plain table sorts by
   any column already, so W34 brings the quality, duplicates and playlist diff
