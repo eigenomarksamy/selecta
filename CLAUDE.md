@@ -1379,6 +1379,22 @@ added the entry.
   `matchRefs` renames the tracks in both when an import or a library relinks a
   track under another id, so the states survive either. A row of the order
   shows the transition into it that does not mix, unless it is dismissed.
+- **The library narrows to the tracks that mix with one** (SET20, `mixes.ts`,
+  *Mixes with* in `LibraryTable`): `mixFilter` asks SET9's `checkPair` of the
+  chosen track, as the outgoing one, and every library track, so the filter
+  and a set's warnings never disagree. A check the settings switch off does
+  not narrow, nor does one the chosen track lacks a value for, which the
+  status says; a library track that cannot be judged on a check that applies
+  is left out and counted, and a switch shows those instead. Each passing row
+  says why (`reason`, `8A → 9A, +2.1%`), and sorts by the move, then the BPM's
+  distance (`sortByMix`). The chosen track is a library row's or a set row's,
+  by **⇄** on it, or in a set by default the one before where the selection
+  bar adds, else the order's last (`defaultAnchor`); so the bar's set, place
+  and position are `LibraryTable`'s state now, not `SelectionBar`'s. The
+  settings are the set's being added to, or SET9's defaults. On a set's page
+  `SetEditor` holds the filter (`MixState`), so the order's and pool's rows
+  can set it; on `#/sets/library` the table holds its own. Filtering and
+  sorting the developer's 3,795 tracks takes about 5 ms in Node.
 - **A library's gaps are filled from another** (SET18, `fill.ts`,
   `FillGaps` in `LibraryPage.tsx`, on the library page and in a set's
   *Library* section): a folder's library has only its tags, and on the
@@ -1463,6 +1479,18 @@ added the entry.
     the page: the browser build's CSP refuses a `data:` image there, and the
     file is outside it. *Copy as HTML* writes `text/html` with the text export
     as its `text/plain`.
+
+**Verified** (SET20, 2026-12-10) with Chrome through `playwright-core`, in
+`selecta web` and in the browser build under `wrangler dev`, with the
+developer's collection XML: *Mixes with* around a set's last track, the track
+before a position, an order row chosen by keyboard alone, the set's checks
+changed, a library row, that row with the text and key filters, and a row on
+`#/sets/library`, each count equal to `mixFilter`'s and `queryLibrary`'s in
+Node on the same XML; the left-out tracks shown apart; the mix sort as
+`sortByMix` gives; a phone's width in light and dark without sideways
+scrolling. No console error. 161 tests in `npm test`. A click on **⇄** to the
+table redrawn takes a median of about 75 ms over the 3,795 tracks, the filter
+itself about 5 ms of it.
 
 **Verified** (SET9, 2026-12-10) with Chrome through `playwright-core`, in
 `selecta web` and in the browser build under `wrangler dev`: a 4-track set

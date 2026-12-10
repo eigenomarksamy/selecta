@@ -18,7 +18,11 @@ import { HowToLink } from "../guide/GuidePage.tsx";
 import { HOWTO_BUILD_A_SET } from "../guide/links.ts";
 import { href } from "../router";
 import { CAMELOT_KEYS, camelot, readKey } from "./keys.ts";
+import { defaultAnchor, mixFilter, sortByMix, type Destination as MixDestination, type MixFilter } from "./mixes.ts";
+import { Flag } from "./SetExport.tsx";
+import { checkSettings, DEFAULT_CHECKS } from "./transitions.ts";
 import {
+  copyOf,
   FLAG_REASONS,
   loadLibrary,
   queryLibrary,
@@ -28,7 +32,16 @@ import {
   type Relinked,
   type SortField,
 } from "./library.ts";
-import { displayName, findSet, updateSet, type Library, type LibraryTrack, type Session, type SetcraftSet } from "./model.ts";
+import {
+  displayName,
+  findSet,
+  updateSet,
+  type Library,
+  type LibraryTrack,
+  type Session,
+  type SetcraftSet,
+  type TrackRef,
+} from "./model.ts";
 import { fillFrom, readFromTags, type FillResult } from "./fill.ts";
 import { isLibraryReport, parseLibraryFile, readSelectaLibrary } from "./selectaLibrary.ts";
 import { addToOrder, addToPool, chosenRef } from "./sequence.ts";
@@ -329,15 +342,69 @@ function bound(text: string, scale = 1): number | undefined {
   return text.trim() === "" || !Number.isFinite(n) ? undefined : n * scale;
 }
 
-const COLUMNS: [SortField, string, string?][] = [
+type Column = SortField | "mix";
+
+const COLUMNS: [Column, string, string?][] = [
   ["artist", "Artist"],
   ["title", "Title"],
   ["bpm", "BPM", "num"],
   ["key", "Key"],
+  ["mix", "Mix"],
   ["seconds", "Length", "num"],
   ["flags", "Flags"],
   ["path", "Path"],
 ];
+
+/** The track SET20's filter matches, when the user chose one: a library row, or a set's order or pool row. */
+export type MixAnchor = { from: "library"; id: string } | { from: "order"; slotId: string } | { from: "pool"; libraryId: string };
+
+/**
+ * SET20's *Mixes with* filter, the table's own state: whether it is on, the
+ * track it matches when one was chosen (in a set, the default otherwise), and
+ * whether the tracks it left out are shown instead of those that mix.
+ */
+export interface MixState {
+  on: boolean;
+  anchor?: MixAnchor;
+  apart: boolean;
+}
+
+export const MIX_OFF: MixState = { on: false, apart: false };
+
+type Destination = "end" | "position" | "pool";
+
+interface Anchor {
+  ref: TrackRef;
+  /** Which track it is, said beside its name: "the last track of the order, #12". */
+  note: string;
+}
+
+/** The track the filter matches, or null when it is off or there is none to match. */
+function resolveAnchor(mix: MixState, library: Library, set: SetcraftSet | undefined, where: Destination, position: string): Anchor | null {
+  if (!mix.on) return null;
+  const a = mix.anchor;
+  if (a?.from === "library") {
+    const track = library.tracks.find((t) => t.id === a.id);
+    return track ? { ref: { libraryId: track.id, copy: copyOf(track) }, note: "chosen in the library" } : null;
+  }
+  if (a?.from === "order") {
+    const i = set?.slots.findIndex((s) => s.id === a.slotId) ?? -1;
+    const ref = i >= 0 ? chosenRef(set!.slots[i]) : undefined;
+    return ref ? { ref, note: `#${i + 1} in the order` } : null;
+  }
+  if (a?.from === "pool") {
+    const ref = set?.pool.find((r) => r.libraryId === a.libraryId);
+    return ref ? { ref, note: "in the pool" } : null;
+  }
+  if (!set) return null;
+  const dest: MixDestination = where === "position" ? { to: "position", position: Number(position) || 1 } : { to: where };
+  const found = defaultAnchor(set, dest);
+  if (!found) return null;
+  return {
+    ref: found.ref,
+    note: where === "position" ? `the track before position ${Number(position) || 1}, #${found.position + 1}` : `the last track of the order, #${found.position + 1}`,
+  };
+}
 
 /**
  * The library's tracks, searched, filtered, sorted and paged, with a selection
@@ -350,11 +417,16 @@ export function LibraryTable({
   session,
   target,
   preferred,
+  mix: shared,
+  onMix,
 }: {
   library: Library;
   session: Session;
   target?: SetcraftSet;
   preferred?: string;
+  /** SET20's filter, when the set's page holds it, so the order's and pool's rows can choose its track. */
+  mix?: MixState;
+  onMix?: (mix: MixState) => void;
 }) {
   const summary = useMemo(() => summarize(library), [library]);
   const inSet = useMemo(() => (target ? idsIn(target) : null), [target]);
@@ -364,10 +436,35 @@ export function LibraryTable({
   const [minutes, setMinutes] = useState(["", ""]);
   const [key, setKey] = useState("");
   const [flag, setFlag] = useState<LibraryQuery["flag"]>(undefined);
-  const [sort, setSort] = useState<SortField | undefined>(undefined);
+  const [sort, setSort] = useState<Column | undefined>(undefined);
   const [desc, setDesc] = useState(false);
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  // Where the selection bar adds, here so the filter can match the track before it (SET20).
+  const [addTo, setAddTo] = useState(target?.id ?? preferred ?? "");
+  const [where, setWhere] = useState<Destination>("end");
+  const [position, setPosition] = useState("1");
+  const [ownMix, setOwnMix] = useState<MixState>(MIX_OFF);
+  const mix = shared ?? ownMix;
+  const setMix = onMix ?? setOwnMix;
+
+  // The checks are those of the set being added to: this one, or the one the
+  // bar has chosen on the library page, or SET9's defaults when there is none.
+  const chosenSet = target ?? session.sets.find((s) => s.id === addTo) ?? session.sets[0];
+  const checks = chosenSet ? checkSettings(chosenSet) : DEFAULT_CHECKS;
+  const checksKey = JSON.stringify(checks);
+  const anchor = useMemo(() => resolveAnchor(mix, library, target, where, position), [mix, library, target, where, position]);
+  const filter = useMemo(
+    () => (anchor ? mixFilter(library.tracks, anchor.ref, checks) : null),
+    // The settings by value: `checks` is a new object on every render.
+    [library, anchor, checksKey],
+  );
+  const apart = filter !== null && mix.apart;
+  const lacks = useMemo(() => new Map(filter?.unjudged.map((u) => [u.track.id, u.lacks.join(", ")])), [filter]);
+  const base = useMemo(
+    () => (!filter ? library.tracks : apart ? filter.unjudged.map((u) => u.track) : library.tracks.filter((t) => filter.passed.has(t.id))),
+    [library, filter, apart],
+  );
 
   useEffect(() => {
     const t = window.setTimeout(() => setText(typed), 200);
@@ -382,14 +479,19 @@ export function LibraryTable({
     maxSeconds: bound(minutes[1], 60),
     key: key || undefined,
     flag,
-    sort,
+    sort: sort === "mix" ? undefined : sort,
     desc,
   };
   const rows = useMemo(
-    () => queryLibrary(library.tracks, query),
+    () => {
+      const found = queryLibrary(base, query);
+      return sort === "mix" && filter && !apart ? sortByMix(found, filter.passed, desc) : found;
+    },
     // The query's fields, not the object, which is new on every render.
-    [library, text, bpm, minutes, key, flag, sort, desc],
+    [base, text, bpm, minutes, key, flag, sort, desc, filter, apart],
   );
+  const columns = COLUMNS.filter(([field]) => field !== "mix" || filter);
+  const mixWith = (t: LibraryTrack) => setMix({ on: true, anchor: { from: "library", id: t.id }, apart: false });
   useEffect(() => setOffset(0), [rows]);
 
   const page = rows.slice(offset, offset + PAGE);
@@ -459,15 +561,22 @@ export function LibraryTable({
             ))}
           </select>
         </label>
+        <MixControl mix={mix} setMix={setMix} anchor={anchor} inSet={target !== undefined} />
       </div>
+      {filter && <MixStatus filter={filter} apart={apart} onApart={(a) => setMix({ ...mix, apart: a })} />}
 
       <SelectionBar
         library={library}
         session={session}
         target={target}
-        preferred={preferred}
         selected={selected}
         onDone={() => setSelected(new Set())}
+        addTo={addTo}
+        setAddTo={setAddTo}
+        where={where}
+        setWhere={setWhere}
+        position={position}
+        setPosition={setPosition}
       />
 
       <div className="toolbar">
@@ -507,23 +616,27 @@ export function LibraryTable({
                   }
                 />
               </th>
-              {COLUMNS.map(([field, label, cls]) => (
-                <th
-                  key={field}
-                  className={`sortable ${cls ?? ""}`}
-                  aria-sort={sort === field ? (desc ? "descending" : "ascending") : "none"}
-                  onClick={() => {
-                    if (sort === field) setDesc(!desc);
-                    else {
-                      setSort(field);
-                      setDesc(false);
-                    }
-                  }}
-                >
-                  {label}
-                  {sort === field ? (desc ? " ↓" : " ↑") : ""}
-                </th>
-              ))}
+              {columns.map(([field, label, cls]) =>
+                field === "mix" && apart ? (
+                  <th key={field}>Left out for</th>
+                ) : (
+                  <th
+                    key={field}
+                    className={`sortable ${cls ?? ""}`}
+                    aria-sort={sort === field ? (desc ? "descending" : "ascending") : "none"}
+                    onClick={() => {
+                      if (sort === field) setDesc(!desc);
+                      else {
+                        setSort(field);
+                        setDesc(false);
+                      }
+                    }}
+                  >
+                    {label}
+                    {sort === field ? (desc ? " ↓" : " ↑") : ""}
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
@@ -534,6 +647,8 @@ export function LibraryTable({
                 checked={selected.has(t.id)}
                 inSet={inSet?.get(t.id)}
                 onToggle={() => toggle(t.id)}
+                mix={filter ? (apart ? (lacks.get(t.id) ?? "") : (filter.passed.get(t.id)?.why ?? "")) : undefined}
+                onMixWith={() => mixWith(t)}
               />
             ))}
           </tbody>
@@ -567,6 +682,88 @@ function Range({ label, value, onChange }: { label: string; value: string[]; onC
   );
 }
 
+/**
+ * SET20's filter among the others: off, a button that turns it on; on, the
+ * track it matches and a button that clears it in one step. In a set, turned
+ * on with no track chosen, it matches the set's default (`defaultAnchor`).
+ */
+function MixControl({
+  mix,
+  setMix,
+  anchor,
+  inSet,
+}: {
+  mix: MixState;
+  setMix: (mix: MixState) => void;
+  anchor: Anchor | null;
+  inSet: boolean;
+}) {
+  if (!mix.on) {
+    return (
+      <button
+        className="chip"
+        onClick={() => setMix({ on: true, apart: false })}
+        title={
+          inSet
+            ? "The tracks that mix with the last track of the order, or with the one before where tracks are being added"
+            : "The tracks that mix with a track you choose with ⇄ on its row"
+        }
+      >
+        Mixes with…
+      </button>
+    );
+  }
+  const c = anchor?.ref.copy;
+  const bpm = anchor?.ref.playingBpm ?? c?.bpm;
+  return (
+    <span className="mix-filter" role="group" aria-label="Mixes with">
+      Mixes with{" "}
+      {anchor && c ? (
+        <>
+          <strong className="as-is">{c.title ?? anchor.ref.libraryId}</strong>{" "}
+          <span className="muted small">
+            <span className="as-is">{c.key ?? "no key"}</span>, {bpm === undefined ? "no BPM" : `${Number(bpm.toFixed(2))} BPM`} · {anchor.note}
+          </span>
+        </>
+      ) : (
+        <span className="muted">
+          {inSet
+            ? "no track: the order has none before where tracks are being added. Choose one with ⇄ on its row"
+            : "a track you choose with ⇄ on its row"}
+        </span>
+      )}
+      <button className="ghost small" aria-label="Clear the mixes-with filter" title="Clear" onClick={() => setMix(MIX_OFF)}>
+        ✕
+      </button>
+    </span>
+  );
+}
+
+/** How many tracks mix, how many the filter could not judge and left out, with the switch to show those instead. */
+function MixStatus({ filter, apart, onApart }: { filter: MixFilter; apart: boolean; onApart: (apart: boolean) => void }) {
+  const left = filter.unjudged.length;
+  const skipped = filter.anchorLacks.map((l) => (l === "no key" ? "keys" : "BPMs"));
+  return (
+    <div className="toolbar mix-status">
+      <span className="muted">
+        {plural(filter.passed.size, "track")} {filter.passed.size === 1 ? "mixes" : "mix"}
+        {left > 0 && `; ${plural(left, "track")} left out, with no key or no BPM to judge`}.
+        {skipped.length > 0 && ` The chosen track has ${filter.anchorLacks.join(" and ")}, so ${skipped.join(" and ")} are not compared.`}
+      </span>
+      {left > 0 && <Flag id="mix-apart" label={`Show the ${left.toLocaleString()} left out instead`} checked={apart} onChange={onApart} />}
+    </div>
+  );
+}
+
+/** The button on a row that makes it the track SET20's filter matches. On the library's rows and the set's own. */
+export function MixButton({ title, onClick }: { title: string; onClick: () => void }) {
+  return (
+    <button className="ghost small mix-button" aria-label={`Show the tracks that mix with ${title}`} title="Show the tracks that mix with this one" onClick={onClick}>
+      ⇄
+    </button>
+  );
+}
+
 /** Where each library track is in a set: "order" or "pool", the order winning when it is in both. */
 function idsIn(set: SetcraftSet): Map<string, "order" | "pool"> {
   const where = new Map<string, "order" | "pool">();
@@ -583,17 +780,23 @@ function TrackRow({
   checked,
   inSet,
   onToggle,
+  mix,
+  onMixWith,
 }: {
   track: LibraryTrack;
   checked: boolean;
   inSet?: "order" | "pool";
   onToggle: () => void;
+  /** With SET20's filter on, why the track passed, or what it lacks when the left-out tracks are shown. */
+  mix?: string;
+  onMixWith: () => void;
 }) {
   const key = t.key === undefined ? null : readKey(t.key);
   return (
     <tr>
-      <td>
+      <td className="nowrap">
         <input type="checkbox" aria-label={`Select ${t.title ?? t.id}`} checked={checked} onChange={onToggle} />
+        <MixButton title={t.title ?? t.id} onClick={onMixWith} />
       </td>
       <td className="as-is">{t.artist}</td>
       <td className="as-is">{t.title}</td>
@@ -601,6 +804,7 @@ function TrackRow({
       <td className="as-is nowrap" title={key ? camelot(key) : undefined}>
         {t.key}
       </td>
+      {mix !== undefined && <td className="nowrap mix-cell">{mix}</td>}
       <td className="num">{clock(t.seconds)}</td>
       <td>
         {inSet && <span className="badge in-set">in the {inSet}</span>}
@@ -644,32 +848,38 @@ export function Flags({ reasons }: { reasons: string[] }) {
   );
 }
 
-type Destination = "end" | "position" | "pool";
-
 /**
  * The selected tracks, in the order they were selected, into a set: at the end
  * of its order, before a position in it, or into its pool. One track selected
- * is the "one at a time" way.
+ * is the "one at a time" way. Which set and where are the table's state, since
+ * SET20's filter matches the track before where the bar adds.
  */
 function SelectionBar({
   library,
   session,
   target: fixed,
-  preferred,
   selected,
   onDone,
+  addTo: target,
+  setAddTo: setTarget,
+  where,
+  setWhere,
+  position,
+  setPosition,
 }: {
   library: Library;
   session: Session;
   /** The one set this bar adds to, in a set's own *Library* section. */
   target?: SetcraftSet;
-  preferred?: string;
   selected: Set<string>;
   onDone: () => void;
+  addTo: string;
+  setAddTo: (id: string) => void;
+  where: Destination;
+  setWhere: (where: Destination) => void;
+  position: string;
+  setPosition: (position: string) => void;
 }) {
-  const [target, setTarget] = useState(fixed?.id ?? preferred ?? "");
-  const [where, setWhere] = useState<Destination>("end");
-  const [position, setPosition] = useState("1");
   const [added, setAdded] = useState<string | null>(null);
   const setId = session.sets.some((s) => s.id === target) ? target : (session.sets[0]?.id ?? "");
   if (selected.size === 0) {

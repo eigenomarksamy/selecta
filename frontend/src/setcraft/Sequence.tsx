@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEven
 import { Empty } from "../components";
 import { clock, plural } from "../format";
 import { parseTrackLength } from "./duration.ts";
-import { Flags } from "./LibraryPage.tsx";
+import { Flags, MixButton, type MixAnchor } from "./LibraryPage.tsx";
 import { inLibrary, trackFlags, type Lookup } from "./library.ts";
 import type { SetcraftSet, TrackRef } from "./model.ts";
 import {
@@ -56,17 +56,20 @@ export function Sequence({
   found,
   transitions,
   change,
+  onMixWith,
 }: {
   set: SetcraftSet;
   found: Lookup;
   /** The transitions into each position that do not mix and are not dismissed (SET9), in a few words. */
   transitions: Map<number, string[]>;
   change: Change;
+  /** Make a track of the order or the pool the one the library's *Mixes with* filter matches (SET20). */
+  onMixWith?: (anchor: MixAnchor) => void;
 }) {
   return (
     <>
-      <Order set={set} found={found} transitions={transitions} change={change} />
-      <Pool set={set} found={found} change={change} />
+      <Order set={set} found={found} transitions={transitions} change={change} onMixWith={onMixWith} />
+      <Pool set={set} found={found} change={change} onMixWith={onMixWith} />
     </>
   );
 }
@@ -80,7 +83,19 @@ function refFlags(ref: TrackRef, found: Lookup, repeatOf?: number): string[] {
   ];
 }
 
-function Order({ set, found, transitions, change }: { set: SetcraftSet; found: Lookup; transitions: Map<number, string[]>; change: Change }) {
+function Order({
+  set,
+  found,
+  transitions,
+  change,
+  onMixWith,
+}: {
+  set: SetcraftSet;
+  found: Lookup;
+  transitions: Map<number, string[]>;
+  change: Change;
+  onMixWith?: (anchor: MixAnchor) => void;
+}) {
   const repeated = useMemo(() => repeats(set), [set]);
   // After a keyboard move, the moved track's handle keeps the focus.
   const handles = useRef(new Map<string, HTMLButtonElement>());
@@ -194,6 +209,9 @@ function Order({ set, found, transitions, change }: { set: SetcraftSet; found: L
                       </td>
                     )}
                     <td className="nowrap">
+                      {ref && onMixWith && (
+                        <MixButton title={ref.copy.title ?? ref.libraryId} onClick={() => onMixWith({ from: "order", slotId: slot.id })} />
+                      )}
                       <PositionField count={set.slots.length} label="Move to position" onGo={(n) => move(i, n - 1)} />
                       <button className="ghost small" title="Back to the pool" onClick={() => change((s) => orderToPool(s, i))}>
                         to pool
@@ -231,7 +249,17 @@ function Order({ set, found, transitions, change }: { set: SetcraftSet; found: L
   );
 }
 
-function Pool({ set, found, change }: { set: SetcraftSet; found: Lookup; change: Change }) {
+function Pool({
+  set,
+  found,
+  change,
+  onMixWith,
+}: {
+  set: SetcraftSet;
+  found: Lookup;
+  change: Change;
+  onMixWith?: (anchor: MixAnchor) => void;
+}) {
   const [over, setOver] = useState(false);
   return (
     <section
@@ -292,6 +320,9 @@ function Pool({ set, found, change }: { set: SetcraftSet; found: Lookup; change:
                     </td>
                     <TrackCells ref_={ref} where={where} change={change} flags={refFlags(ref, found)} />
                     <td className="nowrap">
+                      {onMixWith && (
+                        <MixButton title={ref.copy.title ?? ref.libraryId} onClick={() => onMixWith({ from: "pool", libraryId: ref.libraryId })} />
+                      )}
                       <button className="ghost small" title="To the end of the order" onClick={() => change((s) => poolToOrder(s, i))}>
                         to order
                       </button>

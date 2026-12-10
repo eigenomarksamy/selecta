@@ -25,7 +25,7 @@ import { Artwork } from "./Artwork.tsx";
 import { readArtwork } from "./artwork.ts";
 import { formatLength, parseLength } from "./duration.ts";
 import { downloadText } from "./download.ts";
-import { FillGaps, LibraryPage, LibraryTable, LoadedNotice, LoadLibrary } from "./LibraryPage.tsx";
+import { FillGaps, LibraryPage, LibraryTable, LoadedNotice, LoadLibrary, MIX_OFF, type MixAnchor, type MixState } from "./LibraryPage.tsx";
 import { FLAG_REASONS, lookup, summarize, type Relinked } from "./library.ts";
 import {
   addEntry,
@@ -82,7 +82,7 @@ export function SetsPage({ setId, fromSet }: { setId?: string; fromSet?: string 
  * it, and its search and filters stay as they were after each addition.
  * Without a library, the loader the sets page has.
  */
-function SetLibrary({ set, session }: { set: SetcraftSet; session: Session }) {
+function SetLibrary({ set, session, mix, onMix }: { set: SetcraftSet; session: Session; mix: MixState; onMix: (mix: MixState) => void }) {
   const library = session.library;
   const [loaded, setLoaded] = useState<Relinked | null>(null);
   return (
@@ -98,7 +98,7 @@ function SetLibrary({ set, session }: { set: SetcraftSet; session: Session }) {
           </p>
           {loaded && <LoadedNotice result={loaded} />}
           <FillGaps session={session} />
-          <LibraryTable key={library.name + library.tracks.length} library={library} session={session} target={set} />
+          <LibraryTable key={library.name + library.tracks.length} library={library} session={session} target={set} mix={mix} onMix={onMix} />
         </>
       ) : (
         <>
@@ -245,6 +245,13 @@ function SetEditor({ set, session }: { set: SetcraftSet; session: Session }) {
   const found = useMemo(() => lookup(library), [library]);
   const warnings = useMemo(() => setWarnings(set, library, found), [set, library, found]);
   const transitions = useMemo(() => transitionFlags(warnings), [warnings]);
+  // The library's *Mixes with* filter (SET20), held here so the order's and
+  // the pool's rows can choose its track; it shows in the Library section.
+  const [mix, setMix] = useState<MixState>(MIX_OFF);
+  const mixWith = (anchor: MixAnchor) => {
+    setMix({ on: true, anchor, apart: false });
+    document.getElementById("set-library")?.scrollIntoView({ block: "start" });
+  };
 
   return (
     <div className="page set-editor">
@@ -288,11 +295,11 @@ function SetEditor({ set, session }: { set: SetcraftSet; session: Session }) {
 
       <SetResolve set={set} library={library} />
 
-      <Sequence set={set} found={found} transitions={transitions} change={change} />
+      <Sequence set={set} found={found} transitions={transitions} change={change} onMixWith={library ? mixWith : undefined} />
 
       <Warnings set={set} warnings={warnings} change={change} />
 
-      <SetLibrary set={set} session={session} />
+      <SetLibrary set={set} session={session} mix={mix} onMix={setMix} />
 
       <SetExport set={set} change={change} />
 

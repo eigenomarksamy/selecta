@@ -1542,3 +1542,29 @@ tr.drop-end td {
 .checks-body fieldset:disabled {
   opacity: 0.55;
 }
+
+/* --- the library's *Mixes with* filter (SET20) ----------------------------- */
+
+.mix-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.4rem;
+  padding: 0.15rem 0.3rem 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  overflow-wrap: anywhere;
+}
+.mix-status {
+  margin-top: 0;
+}
+.mix-status .field-flag {
+  margin: 0;
+}
+.mix-button {
+  margin-left: 0.3rem;
+  padding: 0.05rem 0.35rem;
+}
+.mix-cell {
+  font-variant-numeric: tabular-nums;
+}

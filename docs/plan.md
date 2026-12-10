@@ -113,7 +113,8 @@ exist since [SET1](#set1), a library from a Rekordbox XML since
 since [SET5](#set5), a set's order and pool since [SET6](#set6), and its
 exports as text, `.m3u8` and HTML since [SET12](#set12), which completed its
 first version on 2026-11-30 and gave it its sidebar entry, **Sets**. Its
-transition checks and a set's warnings exist since [SET9](#set9).
+transition checks and a set's warnings exist since [SET9](#set9), and the
+library's *Mixes with* filter since [SET20](#set20).
 [SET17](#set17) takes the developer's comments on moving around it.
 
 ## Rules every phase keeps
@@ -2387,7 +2388,7 @@ cannot fill.
 - **Needs:** [SET18](#set18).
 
 <a id="set20"></a>
-### SET20 · Only the tracks that mix with a chosen one · s
+### SET20 · Only the tracks that mix with a chosen one · s · *done*
 
 The developer's request (2026-12-04): Camelot matching as a filter of the
 library, with the BPM within 10%, by the same rules as the transition checks.
@@ -2425,6 +2426,29 @@ suggestions for one slot; neither narrows the library while browsing it.
   building a set says how to use it. `npm run build` and `npm test` pass, and
   the browser CSP is unchanged.
 - **Needs:** [SET9](#set9).
+- **Result:** `mixes.ts`, which asks SET9's `checkPair` of the chosen track,
+  as the outgoing one, and every library track, and a *Mixes with* control
+  in `LibraryTable`, with a *Mix* column that sorts by the move, then the
+  BPM's distance, and a **⇄** on every row of the library, the order and the
+  pool. In a set, the track by default is the one before where the
+  selection bar adds, else the order's last, so the bar's set and position
+  became the table's state. A check the settings switch off does not
+  narrow, nor does one the chosen track has no value for, which the status
+  says. The chosen track itself is left out of the list. `npm test` runs 161
+  tests, 8 of them new. Checked with Chrome through `playwright-core`, in
+  `selecta web` and in the browser build under `wrangler dev`, with the
+  developer's XML (3,795 tracks), every count compared with `mixFilter`'s
+  and `queryLibrary`'s in Node on the same XML: around a set's last track
+  (557, and 10 left out, shown apart), the track before position 2 (792), an
+  order row chosen by keyboard alone (792), the same with the set's relative
+  move switched off (737), a library row (529), that with "original" and 3A
+  (45), and a row on `#/sets/library` (706); the first rows sorted by the mix
+  as `sortByMix` gives; a phone's width in light and dark without sideways
+  scrolling. No console error, and the CSP is unchanged. Filtering and
+  sorting the 3,795 tracks takes about 5 ms in Node; in the page, from a
+  click on **⇄** to the table redrawn, a median of 75 ms in `selecta web`
+  and 73 ms in the browser build, the worst of 16 runs 108 ms and 93 ms,
+  most of it React redrawing the set's page ([log](#log)).
 
 <a id="set21"></a>
 ### SET21 · Browse the library by the sets that hold its tracks · m
@@ -2926,6 +2950,10 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-12-10 · SET20** · Done: the library's *Mixes with* filter, by SET9's
+  rules, around a set's track or any row, checked in both builds against
+  the same rules run in Node on the developer's XML. Its issue,
+  [#70](https://github.com/eigenomarksamy/selecta/issues/70), closes.
 - **2026-12-10 · SET9** · Done: transition checks by key and BPM, and one
   list of warnings per set, each acknowledged or dismissed on its own,
   checked in both builds on a set from the developer's XML. Its issue,

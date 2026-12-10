@@ -24,6 +24,11 @@ is missing, and take the set into Rekordbox.
 3. In the set's **Library** section, search or filter by artist, title, BPM,
    length or key, tick the tracks you want, choose where in **add to**, the
    end of the order, a position in it, or the pool, and click **Add**.
+   To see only the tracks that mix with the last track of the order, or with
+   the one before the position you are adding at, click **Mixes with…**.
+   Click **⇄** on any track's row, in the library, the order or the pool, to
+   match that track instead, and **✕** to clear it. The **Mix** column says
+   why each track fits, such as `8A → 9A, +2.1%`, and sorts by the closest.
 4. Put the **Order** right: drag a track by its handle, or focus the handle
    and move it with ↑ ↓, Home and End, or type a position and press Enter.
    The **Pool** holds tracks you are keeping in mind but have not placed.
