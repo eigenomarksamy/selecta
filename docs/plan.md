@@ -62,7 +62,7 @@ work found.
 
 **Priority.** The dependency diagram puts the phases in three columns, which
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
-3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, W25, W30, W31, C4, DOC2,
+3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, W25, W30, W31, W34, C4, DOC2,
 DOC11, SCM2, SCM11, MIG2 and QA3 are P2, W26, the page's redesign, is P1, and C5 and W33, which reviews Phase 5's report, are P3. F13 is P2 too, though in Phase 1: it names what a run already counts. V12 is P2, though in Phase 0. SET1–SET6 and SET12, setcraft's first version,
 are P2, and so are SET17 and SET18, the developer's comments on it, SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`, and SET19, BPM and key from the audio, which the developer raised. The rest of the SET lane is P3. A priority set in the Project
 overrides this.
@@ -1107,8 +1107,8 @@ Every ticket in this phase needs [H5d](#h5d).
 
 ## Outside the phases
 
-These need none of the phases, so any of them can land at any time: W15–W18, W24,
-small changes to the page, W25, a snapshot of the page's work, W26, the page's redesign, W30 and
+These need none of the phases, so any of them can land at any time: W15–W18, W24 and
+W34, small changes to the page, W25, a snapshot of the page's work, W26, the page's redesign, W30 and
 W31, the reports the tab keeps, opens and downloads, the C lane, a new command that makes MP3s from
 lossless files, the SET lane, setcraft, and the QA lane, a unit suite run on every pull request.
 
@@ -1393,8 +1393,8 @@ light and dark from the system's setting.
   as written in both builds and on selecta.eigenomar.com, with what it says
   matching what the page shows. `npm run build`, `npm test` and `python
   build_browser.py --no-install` pass, and the browser CSP is unchanged.
-- **Needs:** nothing. [W16](#w16), [W24](#w24), [W25](#w25) and setcraft's
-  open tickets add to the page: one done before W26 is rebuilt with it, and
+- **Needs:** nothing. [W16](#w16), [W24](#w24), [W25](#w25), [W34](#w34) and
+  setcraft's open tickets add to the page: one done before W26 is rebuilt with it, and
   one done after is built in the new design.
 
 <a id="w30"></a>
@@ -1522,6 +1522,51 @@ spreadsheet is the step most likely to be skipped.
   and dark, with no console error. `npm run build`, `npm test` and `python
   build_browser.py --no-install` pass, and the browser CSP is unchanged.
 - **Needs:** [G12](#g12), [G13](#g13), [W31](#w31).
+
+<a id="w34"></a>
+### W34 · Sort every report view by any of its columns · m
+
+The developer's request (2026-12-10): "allow sorting by each of the parameters
+in the reports". The plain table already does it: `TableView.tsx` sorts on the
+server by any column a header names, a click again reversing it, numbers by
+value. The three views that read a whole report themselves do not. `quality`'s
+view has a menu of seven fixed sorts, with no way to reverse one and none by
+track, format, bitrate or rate and depth. The duplicates view sorts its groups
+by id, size or spread, but not the tracks inside a group. The playlist diff
+view does not sort at all.
+
+- **Change:** each of the three sorts by every column it shows, in the page,
+  as the plain table does: a header is a control that sorts by its column, and
+  a click again reverses it, with the sorted column and its direction marked.
+  Numbers sort by value and text without regard to case, and blank cells come
+  last either way, as `web/reports.py`'s `_sort_key` orders them. The view's
+  filter and paging keep working on the sorted rows.
+  - **Audio quality:** every column header sorts, and the *Sort* menu goes.
+    Its seven sorts become columns: *loud* and *quiet* are the loudness column
+    either way, and *issues* is the issues column, by how many a track has.
+    The track column sorts by artist, then title.
+  - **Duplicates:** the groups keep their menu, id, size or spread. Each
+    group's track table sorts by its columns, and one choice sorts every
+    group's table.
+  - **Playlist diff:** every tab's table sorts by its columns, and `#` puts
+    the playlist's own order back. [W24](#w24)'s fifth tab sorts too: whichever
+    of the two lands second builds it so.
+  - **Unchanged:** the plain table and the playlist export view, which is the
+    plain table under a bar; a report over `reports.py`'s `MEMORY_LIMIT`,
+    which is streamed, paged only; and every report file, since the page sorts
+    what it shows and writes nothing.
+- **Done when:**
+  - in `selecta web` and in the browser build, every column of the three
+    views sorts both ways, by mouse and by keyboard alone, on the reference
+    clone's reports, the 3,664-row `quality` report among them, with the
+    filter and paging still working and no console error.
+  - a unit test covers the order: numbers by value, text without regard to
+    case, blanks last in both directions.
+  - `npm test`, `npm run build` in `frontend/` and `python build_browser.py
+    --no-install` pass, the browser CSP is unchanged, and the harness's quick
+    tier passes with no baseline changed.
+- **Needs:** nothing. [W26](#w26) rebuilds these tables: done before it, W34
+  is rebuilt with it, and done after, it is built in the new design.
 
 ### The C lane: `convert`
 
@@ -2726,7 +2771,7 @@ The top row leads to the writers and the bottom row to the network features.
 The two tracks are independent, so they can be worked in parallel. The one
 arrow between them is a need of one ticket: G13, the tag writer, needs H5d's
 writer fixtures. No phase has a date yet. The gates in the decisions
-table below sit inside the phases, not between the boxes. W15–W18, W24–W26, W30, W31, W33, C4, C5, the
+table below sit inside the phases, not between the boxes. W15–W18, W24–W26, W30, W31, W33, W34, C4, C5, the
 SET lane, DOC2, DOC11, SCM2, SCM11, MIG2 and QA3 are outside both tracks. An arrow is a hard need only for the tickets of its phase
 that use what it carries ([How this plan works](#how-this-plan-works)).
 
@@ -2815,6 +2860,12 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-12-10 · W34** · Added from the developer's idea, "allow sorting by
+  each of the parameters in the reports of selecta": the plain table sorts by
+  any column already, so W34 brings the quality, duplicates and playlist diff
+  views up to it, with no report file changed. Its issue is
+  [#83](https://github.com/eigenomarksamy/selecta/issues/83), `ready`, P2,
+  `feature` and `m`.
 - **2026-12-09 · W26** · Three of its design questions settled by the
   developer: the sidebar is grouped by what the user wants to do, not by
   command; setcraft sits inside the group for curating music rather than as a
