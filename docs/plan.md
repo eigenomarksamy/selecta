@@ -112,7 +112,8 @@ exist since [SET1](#set1), a library from a Rekordbox XML since
 `selecta library` since [SET4](#set4), its own format with the tab's autosave
 since [SET5](#set5), a set's order and pool since [SET6](#set6), and its
 exports as text, `.m3u8` and HTML since [SET12](#set12), which completed its
-first version on 2026-11-30 and gave it its sidebar entry, **Sets**.
+first version on 2026-11-30 and gave it its sidebar entry, **Sets**. Its
+transition checks and a set's warnings exist since [SET9](#set9).
 [SET17](#set17) takes the developer's comments on moving around it.
 
 ## Rules every phase keeps
@@ -1994,7 +1995,7 @@ and archives of sets, and public share links are not planned at all.
 - **Needs:** [SET7](#set7).
 
 <a id="set9"></a>
-### SET9 · Transition checks and warnings · m
+### SET9 · Transition checks and warnings · m · *done*
 
 - **Change:** each pair of neighbouring chosen tracks is checked, and an empty
   slot between two tracks means they are not a pair.
@@ -2015,6 +2016,29 @@ and archives of sets, and public share links are not planned at all.
   empty slot. In both builds, a dismissed warning stays dismissed through an
   export and an import, and an edit that removes its cause removes it.
 - **Needs:** [SET6](#set6).
+- **Result:** `transitions.ts`, the rules alone, which SET14 and SET20 are to
+  call; `warnings.ts` and `warningIds.ts`, the set's one list; and a
+  *Warnings* section under the pool (`Warnings.tsx`), with the checks under
+  it, kept in the set's `settings.checks`. A failing pair also flags the
+  row it leads into. A warning's id names its kind and its tracks, never
+  their positions, so a pair moved elsewhere keeps its state and another
+  pair's warning is new. Dismissed ids stay in `dismissedWarnings`, and
+  acknowledged ones go in a new optional `acknowledgedWarnings`, so SET5's
+  format stays at version 1. Both outlive their cause, and follow a track
+  that an import or a library relinks under another id. The list is about
+  the order; the pool keeps its flags in its rows. A failing BPM warning
+  gives the plain change, +14.8%, not the closest ratio's, which reads
+  oddly. SET8's lengths join the list when SET8 is built. `npm test` runs
+  153 tests, 25 of them new. Checked with Chrome through `playwright-core`,
+  in `selecta web` and in the browser build under `wrangler dev`, on a
+  4-track set from the developer's XML (3,795 tracks): a key warning (9A →
+  3A) and a BPM warning (+11.4%), each on its pair and its row; the first
+  dismissed and the second marked seen, both kept through a reload, an
+  export and an import into a fresh tab; a playing BPM that mixes removing
+  the BPM warning, a track moved to the pool removing its dismissed
+  warning, and the pair that left getting a new one; the key check switched
+  off and on; a phone's width in light and dark without sideways scrolling.
+  No console error, and the CSP is unchanged ([log](#log)).
 
 <a id="set10"></a>
 ### SET10 · The set's views: list, table and overview · m
@@ -2902,6 +2926,10 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-12-10 · SET9** · Done: transition checks by key and BPM, and one
+  list of warnings per set, each acknowledged or dismissed on its own,
+  checked in both builds on a set from the developer's XML. Its issue,
+  [#49](https://github.com/eigenomarksamy/selecta/issues/49), closes.
 - **2026-12-10 · SET23** · Added from the developer's question, "a way to
   export the pool + order and another to export set only": the playlist
   exports hold the order alone, and the pool leaves the tab only in

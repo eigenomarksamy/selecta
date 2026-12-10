@@ -1464,6 +1464,18 @@ added the entry.
     file is outside it. *Copy as HTML* writes `text/html` with the text export
     as its `text/plain`.
 
+**Verified** (SET9, 2026-12-10) with Chrome through `playwright-core`, in
+`selecta web` and in the browser build under `wrangler dev`: a 4-track set
+from the developer's collection XML with one key warning (9A → 3A) and one
+BPM warning (+11.4%), each in the list and on the row it leads into; one
+dismissed and one marked seen, both kept through a reload, an export and an
+import into a fresh tab; a playing BPM that mixes removing its warning, a
+track moved to the pool removing its dismissed warning, and the new pair
+getting a new one; the key check switched off and on; a phone's width in
+light and dark without sideways scrolling. No console error. 153 tests in
+`npm test`. The page lowercases its own text, so a warning reads `key 9a →
+3a`, as the library's key filter already shows Camelot.
+
 **Verified** (SET4, 2026-11-30) with Chrome through `playwright-core`, in
 `selecta web` and in the browser build under `wrangler dev`: `library` run from
 its own form on the local `master.db` (picked, in the tab), the reference USB

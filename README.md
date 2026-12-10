@@ -117,7 +117,7 @@ feature as a whole; the rows under it are its parts.
 | | Report tables | Any CSV under `out/`, paged, filtered and sorted server-side; audio paths get a play button | — | done — files over 64 MB are paged only |
 | | Beat grid and phrase view | `analyze`'s phrases on a timeline, with playback | — | planned — opens as a table today |
 | | Access from other devices | — | — | n/a, deliberately — bound to 127.0.0.1, see below |
-| setcraft | *(the page)* | Composes and documents DJ sets: **Sets** in the sidebar, in `selecta web` and the browser build alike | A library | done — its first version, and imports; checks, slots and suggestions are planned (plan, the SET lane) |
+| setcraft | *(the page)* | Composes and documents DJ sets: **Sets** in the sidebar, in `selecta web` and the browser build alike | A library | done — its first version, imports, and transition checks with a set's warnings; slots and suggestions are planned (plan, the SET lane) |
 | | Library | A Rekordbox collection XML read in the tab, or a `selecta library` report; keys in Camelot, Open Key or musical names; tracks lacking a value flagged | The XML, or `library_<name>.json` | done |
 | | Sets | Any number, each with its properties, artwork, an order and a pool, reordered by dragging or by keyboard, with the playing BPM and length beside a track's own | — | done |
 | | Setcraft file | Sets exported and imported again, matched to the library by id, path, then artist, title and length; the tab keeps its session through a reload | `<name>.setcraft.json` | done |
