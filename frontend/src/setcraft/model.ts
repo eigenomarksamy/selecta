@@ -120,7 +120,10 @@ export interface SetcraftSet {
   slots: Slot[];
   phases: Phase[];
   versions: Version[];
+  /** Warnings left out of the set's list, by their id (SET9, warningIds.ts). */
   dismissedWarnings: string[];
+  /** Warnings kept in the list as seen (SET9). Absent when there are none. */
+  acknowledgedWarnings?: string[];
   settings: Record<string, unknown>;
 }
 

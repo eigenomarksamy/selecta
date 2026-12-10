@@ -6,6 +6,7 @@
 // is exactly what was read and a set's copy is exactly what was added.
 import { camelot, keyRank, readKey } from "./keys.ts";
 import type { Library, LibraryTrack, Session, SetcraftSet, TrackCopy, TrackRef } from "./model.ts";
+import { renameTracksInAll } from "./warningIds.ts";
 
 export const FLAG_REASONS = ["no artist", "no title", "no BPM", "no key", "key not read", "no length"] as const;
 export type FlagReason = (typeof FLAG_REASONS)[number];
@@ -218,7 +219,7 @@ export function matchRefs(
   const counts: RelinkCounts = { byId: 0, byPath: 0, byMeta: 0, missing: 0 };
   const unmatched: Unmatched[] = [];
 
-  const relink = (setId: string, ref: TrackRef): TrackRef => {
+  const relink = (setId: string, ref: TrackRef, renamed: Map<string, string>): TrackRef => {
     if (found.byId.has(ref.libraryId)) {
       counts.byId++;
       return ref;
@@ -226,6 +227,7 @@ export function matchRefs(
     const byPath = ref.copy.path === undefined ? undefined : found.byPath.get(samePathKey(ref.copy.path));
     if (byPath) {
       counts.byPath++;
+      renamed.set(ref.libraryId, byPath.id);
       return { ...ref, libraryId: byPath.id };
     }
     let reason: Unmatched["reason"] = hasLibrary ? "not in the library" : "no library";
@@ -236,6 +238,7 @@ export function matchRefs(
       );
       if (same.length === 1) {
         counts.byMeta++;
+        renamed.set(ref.libraryId, same[0].id);
         return { ...ref, libraryId: same[0].id };
       }
       if (same.length > 1) reason = "more than one match";
@@ -245,17 +248,26 @@ export function matchRefs(
     return ref;
   };
 
-  const out = sets.map((set): SetcraftSet => ({
-    ...set,
-    pool: set.pool.map((ref) => relink(set.id, ref)),
-    slots: set.slots.map((slot) => {
-      const candidates = slot.candidates.map((c) => ({ before: c.libraryId, after: relink(set.id, c) }));
-      const chosen = candidates.find((c) => c.before === slot.chosen)?.after.libraryId ?? slot.chosen;
-      const next = { ...slot, candidates: candidates.map((c) => c.after) };
-      if (chosen !== undefined) next.chosen = chosen;
-      return next;
-    }),
-  }));
+  const out = sets.map((set): SetcraftSet => {
+    // A track found under another id takes its warnings' states with it (SET9).
+    const renamed = new Map<string, string>();
+    const next: SetcraftSet = {
+      ...set,
+      pool: set.pool.map((ref) => relink(set.id, ref, renamed)),
+      slots: set.slots.map((slot) => {
+        const candidates = slot.candidates.map((c) => ({ before: c.libraryId, after: relink(set.id, c, renamed) }));
+        const chosen = candidates.find((c) => c.before === slot.chosen)?.after.libraryId ?? slot.chosen;
+        const next = { ...slot, candidates: candidates.map((c) => c.after) };
+        if (chosen !== undefined) next.chosen = chosen;
+        return next;
+      }),
+    };
+    if (renamed.size) {
+      next.dismissedWarnings = renameTracksInAll(set.dismissedWarnings, renamed);
+      if (Array.isArray(set.acknowledgedWarnings)) next.acknowledgedWarnings = renameTracksInAll(set.acknowledgedWarnings, renamed);
+    }
+    return next;
+  });
   return { sets: out, unmatched, ...counts };
 }
 

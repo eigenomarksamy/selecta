@@ -7,7 +7,8 @@
 // The first part of the page that is not a view of a command's report: it
 // keeps its own data (store.ts), and its logic is in plain modules beside it
 // (model.ts, duration.ts, artwork.ts, keys.ts, library.ts, rekordboxXml.ts,
-// setExports.ts, importFormats.ts, importMatch.ts) that `npm test` checks.
+// setExports.ts, importFormats.ts, importMatch.ts, transitions.ts, warnings.ts)
+// that `npm test` checks.
 // Importing a set and resolving what it could not match is ImportSets.tsx's. Its sidebar entry came with SET12,
 // which completed its first version (plan, the SET lane).
 //
@@ -25,7 +26,7 @@ import { readArtwork } from "./artwork.ts";
 import { formatLength, parseLength } from "./duration.ts";
 import { downloadText } from "./download.ts";
 import { FillGaps, LibraryPage, LibraryTable, LoadedNotice, LoadLibrary } from "./LibraryPage.tsx";
-import { FLAG_REASONS, summarize, type Relinked } from "./library.ts";
+import { FLAG_REASONS, lookup, summarize, type Relinked } from "./library.ts";
 import {
   addEntry,
   addSet,
@@ -50,6 +51,8 @@ import { SaveNotice } from "./SaveNotice.tsx";
 import { Sequence } from "./Sequence.tsx";
 import { SetExport } from "./SetExport.tsx";
 import { updateSession, useSession } from "./store.ts";
+import { setWarnings, transitionFlags } from "./warnings.ts";
+import { Warnings } from "./Warnings.tsx";
 
 export function SetsPage({ setId, fromSet }: { setId?: string; fromSet?: string }) {
   const session = useSession();
@@ -238,6 +241,10 @@ function SetEditor({ set, session }: { set: SetcraftSet; session: Session }) {
   const put = <K extends keyof SetProperties>(key: K, value: SetProperties[K] | undefined) =>
     change((s) => setProperty(s, key, value));
   const text = (key: "name" | "description" | "intention" | "notes") => (value: string) => put(key, value);
+  // Worked out once per change, for the warnings' list and the order's rows (SET9).
+  const found = useMemo(() => lookup(library), [library]);
+  const warnings = useMemo(() => setWarnings(set, library, found), [set, library, found]);
+  const transitions = useMemo(() => transitionFlags(warnings), [warnings]);
 
   return (
     <div className="page set-editor">
@@ -281,7 +288,9 @@ function SetEditor({ set, session }: { set: SetcraftSet; session: Session }) {
 
       <SetResolve set={set} library={library} />
 
-      <Sequence set={set} library={library} change={change} />
+      <Sequence set={set} found={found} transitions={transitions} change={change} />
+
+      <Warnings set={set} warnings={warnings} change={change} />
 
       <SetLibrary set={set} session={session} />
 

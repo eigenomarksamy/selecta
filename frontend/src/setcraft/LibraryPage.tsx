@@ -629,9 +629,10 @@ export function FilledBadge({ track }: { track: { bpmFrom?: string; keyFrom?: st
 /** A track's flags as badges. Shared with the set page, whose tracks can also be missing from the library. */
 export function Flags({ reasons }: { reasons: string[] }) {
   if (!reasons.length) return null;
-  // What is wrong with the set (a track it lacks, a track played twice) is red;
-  // what the library lacks about a track is amber.
-  const bad = (r: string) => r === "not in the library" || r.startsWith("repeat");
+  // What is wrong with the set (a track it lacks, a track played twice, a
+  // transition that does not mix, SET9) is red; what the library lacks about
+  // a track is amber.
+  const bad = (r: string) => r === "not in the library" || r.startsWith("repeat") || /^key \d/.test(r) || r.startsWith("BPM ");
   return (
     <span className="issue-list">
       {reasons.map((r) => (

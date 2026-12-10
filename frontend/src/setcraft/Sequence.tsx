@@ -7,6 +7,9 @@
 // user's playing BPM and length sit beside them as fields, empty until set, so
 // the two are never confused and the own value never changes.
 //
+// A row's flags add the transition into it when it does not mix (SET9), from
+// the set's warnings, which the set's page works out once for both.
+//
 // Drag and drop is the browser's own (no dependency), and it carries only
 // "which list, which position" in a module variable: the drop needs nothing
 // more, and the data never leaves the page.
@@ -15,8 +18,8 @@ import { Empty } from "../components";
 import { clock, plural } from "../format";
 import { parseTrackLength } from "./duration.ts";
 import { Flags } from "./LibraryPage.tsx";
-import { inLibrary, lookup, trackFlags, type Lookup } from "./library.ts";
-import type { Library, SetcraftSet, TrackRef } from "./model.ts";
+import { inLibrary, trackFlags, type Lookup } from "./library.ts";
+import type { SetcraftSet, TrackRef } from "./model.ts";
 import {
   chosenRef,
   moveInOrder,
@@ -48,11 +51,21 @@ function allowDrop(e: DragEvent) {
   e.dataTransfer.dropEffect = "move";
 }
 
-export function Sequence({ set, library, change }: { set: SetcraftSet; library: Library | null; change: Change }) {
-  const found = useMemo(() => lookup(library), [library]);
+export function Sequence({
+  set,
+  found,
+  transitions,
+  change,
+}: {
+  set: SetcraftSet;
+  found: Lookup;
+  /** The transitions into each position that do not mix and are not dismissed (SET9), in a few words. */
+  transitions: Map<number, string[]>;
+  change: Change;
+}) {
   return (
     <>
-      <Order set={set} found={found} change={change} />
+      <Order set={set} found={found} transitions={transitions} change={change} />
       <Pool set={set} found={found} change={change} />
     </>
   );
@@ -67,7 +80,7 @@ function refFlags(ref: TrackRef, found: Lookup, repeatOf?: number): string[] {
   ];
 }
 
-function Order({ set, found, change }: { set: SetcraftSet; found: Lookup; change: Change }) {
+function Order({ set, found, transitions, change }: { set: SetcraftSet; found: Lookup; transitions: Map<number, string[]>; change: Change }) {
   const repeated = useMemo(() => repeats(set), [set]);
   // After a keyboard move, the moved track's handle keeps the focus.
   const handles = useRef(new Map<string, HTMLButtonElement>());
@@ -174,7 +187,7 @@ function Order({ set, found, change }: { set: SetcraftSet; found: Lookup; change
                     </td>
                     <td className="num">{i + 1}</td>
                     {ref ? (
-                      <TrackCells ref_={ref} where={where} change={change} flags={refFlags(ref, found, repeated.get(i))} />
+                      <TrackCells ref_={ref} where={where} change={change} flags={[...refFlags(ref, found, repeated.get(i)), ...(transitions.get(i) ?? [])]} />
                     ) : (
                       <td colSpan={6} className="muted">
                         An empty slot

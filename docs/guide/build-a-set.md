@@ -29,7 +29,11 @@ is missing, and take the set into Rekordbox.
    The **Pool** holds tracks you are keeping in mind but have not placed.
 5. Read the **Flags** column, and fill in a track's playing BPM, playing
    length or a note where you need them.
-6. Under **Export**, choose **.m3u8** and click **Download .m3u8**. In
+6. Read **Warnings**, under the pool: each pair of tracks whose keys or BPMs
+   do not mix, and what each track lacks. Click **seen** to keep one in the
+   list as read, or **dismiss** to leave it out; **Checks** below the list
+   says which keys and BPMs count as mixing.
+7. Under **Export**, choose **.m3u8** and click **Download .m3u8**. In
    Rekordbox, import it as a playlist: **File › Import › Import Playlist**.
 
 <details>
@@ -57,6 +61,15 @@ the flags that tell you what to check:
 - `repeat of #5`: the track is already in the set, at that position.
 - `not in the library`: the library loaded now does not have it. The set
   keeps it as it was added.
+- `key 9A → 3A`, `BPM +14.8%`: the track before this one does not mix with
+  it. By default, keys mix when they are the same, one step round the
+  Camelot wheel, or the relative major or minor, and BPMs within 10% at 1:1,
+  half or double, or 3:4 and 4:3.
+
+The same appear in **Warnings**, as one list for the set. Dismissing a
+warning is kept with those two tracks: put another track between them and
+the new pair is checked afresh. A dismissed warning stays dismissed in the
+set's file.
 
 The **.m3u8** is a playlist of the tracks' files, which Rekordbox reads as a
 playlist of tracks it already has. **Text** gives the tracklist as lines to
@@ -74,6 +87,8 @@ notes included, that opens in any browser.
 >   length are yours, for a track you will pitch or cut.
 > - Keys read in Camelot (`8A`), Open Key (`1m`) or musical names (`Am`), and
 >   show as your library writes them.
+> - Under **Checks**, turn **key lock** off if you play without it: a track
+>   you pitch with a playing BPM is then checked in the key it is heard in.
 > - On the site, a library read from a picked folder has paths only the tab
 >   knows, so the **.m3u8** export asks where that folder is on your
 >   computer.

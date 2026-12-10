@@ -83,7 +83,8 @@ export function SetExport({ set, change }: { set: SetcraftSet; change: Change })
   );
 }
 
-function Flag({
+/** A checkbox with its label: SET9's checks use it too. */
+export function Flag({
   id,
   label,
   checked,

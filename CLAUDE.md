@@ -1355,6 +1355,30 @@ added the entry.
   (`duration.ts`'s `parseTrackLength`, not `parseLength`, for which 6:52 is
   hours). A track played more than once is flagged "repeat of #n" from its
   second time on.
+- **A set's transitions are checked, and its warnings are one list** (SET9,
+  `transitions.ts`, `warnings.ts`, `Warnings.tsx`, under the order). **The
+  rules live in `transitions.ts` alone**, which SET14's suggestions and SET20's
+  filter are to call, never copy: Camelot's three moves (the same key, one step
+  round the wheel, the relative major or minor), and two BPMs within a
+  threshold, 10%, at 1:1, 1:2, 2:1, 3:4 or 4:3, outgoing to incoming, the
+  closest allowed ratio answering, with a 1e-9 margin so a BPM exactly at the
+  edge passes. A playing BPM counts over the track's own, and with key lock off
+  it pitches the key by 12·log2(playing ÷ own) semitones, rounded, seven steps
+  round the wheel each. Neighbouring chosen tracks are a pair; an empty slot,
+  or one with nothing chosen, breaks it. What cannot be judged (no key, no BPM)
+  is left out, since the track's own flag says why. The settings are
+  `settings.checks`, read defensively as `settings.export` is. **The list is
+  worked out from the set, never stored**: the transitions that do not mix, SET2's
+  flags, SET6's repeats and the tracks the library lacks (none without a
+  library), about the order alone, each check switched off on its own; SET8's
+  lengths join it. **A warning's id names its kind and its tracks, never their
+  positions** (`warningIds.ts`, a JSON array), so a pair moved elsewhere keeps
+  its state and another pair's warning is new. Dismissed ids are
+  `dismissedWarnings`, acknowledged ones the optional `acknowledgedWarnings`,
+  and both outlive their cause, so the same warning back again keeps its state.
+  `matchRefs` renames the tracks in both when an import or a library relinks a
+  track under another id, so the states survive either. A row of the order
+  shows the transition into it that does not mix, unless it is dismissed.
 - **A library's gaps are filled from another** (SET18, `fill.ts`,
   `FillGaps` in `LibraryPage.tsx`, on the library page and in a set's
   *Library* section): a folder's library has only its tags, and on the
