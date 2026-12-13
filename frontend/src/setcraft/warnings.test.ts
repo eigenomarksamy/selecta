@@ -42,7 +42,7 @@ const byKind = (ws: Warning[], kind: Warning["kind"]) => ws.filter((w) => w.kind
 test("a pair that does not mix warns by key and by BPM, in the order's order", () => {
   const set = build([a, b, c]);
   assert.deepEqual(shown(setWarnings(set, library)), [
-    "key 2,3: key 9A → 3A: not one of Camelot's moves",
+    "key 2,3: key 9A → 3A: none of the eight moves",
     "bpm 2,3: BPM 122 → 140, +14.8%: no ratio this set allows is within 10%",
   ]);
 });

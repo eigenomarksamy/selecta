@@ -49,6 +49,8 @@ import { ImportSets, ResolveList } from "./ImportSets.tsx";
 import { exportName, exportSets } from "./setcraftFile.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
 import { Sequence } from "./Sequence.tsx";
+import { Suggestions } from "./Suggestions.tsx";
+import type { Target } from "./suggestions.ts";
 import { SetExport } from "./SetExport.tsx";
 import { updateSession, useSession } from "./store.ts";
 import { setWarnings, transitionFlags } from "./warnings.ts";
@@ -252,6 +254,18 @@ function SetEditor({ set, session }: { set: SetcraftSet; session: Session }) {
     setMix({ on: true, anchor, apart: false });
     document.getElementById("set-library")?.scrollIntoView({ block: "start" });
   };
+  // The place SET14's suggestions are for, held here so an empty slot's row
+  // and a warning's buttons can choose it; null while the section is closed.
+  const [suggestFor, setSuggestFor] = useState<Target | null>(null);
+  const suggestAt = (target: Target) => {
+    setSuggestFor(target);
+    // After the section has drawn: its heading takes the focus, so the keyboard is where the suggestions are.
+    requestAnimationFrame(() => {
+      const heading = document.querySelector<HTMLElement>("#set-suggestions h2");
+      heading?.scrollIntoView({ block: "start" });
+      heading?.focus({ preventScroll: true });
+    });
+  };
 
   return (
     <div className="page set-editor">
@@ -295,9 +309,18 @@ function SetEditor({ set, session }: { set: SetcraftSet; session: Session }) {
 
       <SetResolve set={set} library={library} />
 
-      <Sequence set={set} found={found} transitions={transitions} change={change} onMixWith={library ? mixWith : undefined} />
+      <Sequence
+        set={set}
+        found={found}
+        transitions={transitions}
+        change={change}
+        onMixWith={library ? mixWith : undefined}
+        onSuggest={suggestAt}
+      />
 
-      <Warnings set={set} warnings={warnings} change={change} />
+      <Warnings set={set} warnings={warnings} change={change} onSuggest={suggestAt} />
+
+      <Suggestions set={set} library={library} target={suggestFor} onTarget={setSuggestFor} change={change} />
 
       <SetLibrary set={set} session={session} mix={mix} onMix={setMix} />
 

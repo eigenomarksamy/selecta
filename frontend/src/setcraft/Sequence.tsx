@@ -20,6 +20,7 @@ import { parseTrackLength } from "./duration.ts";
 import { Flags, MixButton, type MixAnchor } from "./LibraryPage.tsx";
 import { inLibrary, trackFlags, type Lookup } from "./library.ts";
 import type { SetcraftSet, TrackRef } from "./model.ts";
+import type { Target } from "./suggestions.ts";
 import {
   chosenRef,
   moveInOrder,
@@ -57,6 +58,7 @@ export function Sequence({
   transitions,
   change,
   onMixWith,
+  onSuggest,
 }: {
   set: SetcraftSet;
   found: Lookup;
@@ -65,10 +67,12 @@ export function Sequence({
   change: Change;
   /** Make a track of the order or the pool the one the library's *Mixes with* filter matches (SET20). */
   onMixWith?: (anchor: MixAnchor) => void;
+  /** Show SET14's suggestions for a place in the order: here, an empty slot. */
+  onSuggest?: (target: Target) => void;
 }) {
   return (
     <>
-      <Order set={set} found={found} transitions={transitions} change={change} onMixWith={onMixWith} />
+      <Order set={set} found={found} transitions={transitions} change={change} onMixWith={onMixWith} onSuggest={onSuggest} />
       <Pool set={set} found={found} change={change} onMixWith={onMixWith} />
     </>
   );
@@ -89,12 +93,14 @@ function Order({
   transitions,
   change,
   onMixWith,
+  onSuggest,
 }: {
   set: SetcraftSet;
   found: Lookup;
   transitions: Map<number, string[]>;
   change: Change;
   onMixWith?: (anchor: MixAnchor) => void;
+  onSuggest?: (target: Target) => void;
 }) {
   const repeated = useMemo(() => repeats(set), [set]);
   // After a keyboard move, the moved track's handle keeps the focus.
@@ -211,6 +217,16 @@ function Order({
                     <td className="nowrap">
                       {ref && onMixWith && (
                         <MixButton title={ref.copy.title ?? ref.libraryId} onClick={() => onMixWith({ from: "order", slotId: slot.id })} />
+                      )}
+                      {!ref && onSuggest && (
+                        <button
+                          className="ghost small"
+                          aria-label={`Suggest a track for the empty slot, number ${i + 1}`}
+                          title="The tracks that fit this slot by key and BPM"
+                          onClick={() => onSuggest({ at: "slot", index: i })}
+                        >
+                          suggest
+                        </button>
                       )}
                       <PositionField count={set.slots.length} label="Move to position" onGo={(n) => move(i, n - 1)} />
                       <button className="ghost small" title="Back to the pool" onClick={() => change((s) => orderToPool(s, i))}>

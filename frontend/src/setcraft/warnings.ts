@@ -28,7 +28,7 @@ import { camelot } from "./keys.ts";
 import { FLAG_REASONS, inLibrary, lookup, trackFlags, type Lookup } from "./library.ts";
 import type { Library, SetcraftSet, TrackRef } from "./model.ts";
 import { chosenRef } from "./sequence.ts";
-import { checkPair, checkSettings, KEY_MOVE_NAMES, keyStep, pairs, percent, type CheckSettings, type Heard } from "./transitions.ts";
+import { checkPair, checkSettings, keyStep, moveName, pairs, percent, type CheckSettings, type Heard } from "./transitions.ts";
 import { warningId } from "./warningIds.ts";
 
 export const WARNING_KINDS = ["unmatched", "repeat", "flag", "key", "bpm"] as const;
@@ -92,8 +92,8 @@ function transitionWarnings(set: SetcraftSet, settings: CheckSettings): Omit<War
       const step = keyStep(result.key);
       const why =
         result.key.move === null
-          ? "not one of Camelot's moves"
-          : `${KEY_MOVE_NAMES[result.key.move]}, which this set's checks switch off`;
+          ? "none of the eight moves"
+          : `${moveName(result.key)}, which this set's checks switch off`;
       out.push({
         id: warningId("key", "", trackIds),
         kind: "key",

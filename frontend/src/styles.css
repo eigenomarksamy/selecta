@@ -1539,6 +1539,16 @@ tr.drop-end td {
   flex-basis: 100%;
   margin: 0;
 }
+/* A row of switches inside a fieldset, so a help line between rows stays on a line of its own. */
+.check-group {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+}
+.check-group .field-flag {
+  margin: 0;
+}
 .checks-body fieldset:disabled {
   opacity: 0.55;
 }
@@ -1567,4 +1577,36 @@ tr.drop-end td {
 }
 .mix-cell {
   font-variant-numeric: tabular-nums;
+}
+
+/* --- suggestions by key and BPM (SET14) ------------------------------------ */
+
+.set-suggestions {
+  max-width: 1300px;
+  margin-top: 1.5rem;
+}
+.set-suggestions h2:focus {
+  outline: none;
+}
+.set-suggestions h2:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.suggest-controls {
+  align-items: baseline;
+}
+.suggest-controls .field-flag {
+  margin: 0;
+}
+.suggest-place {
+  white-space: nowrap;
+}
+.suggest-place select {
+  max-width: min(22rem, 70vw);
+}
+.suggest-around {
+  overflow-wrap: anywhere;
+}
+.suggest-table td {
+  vertical-align: middle;
 }

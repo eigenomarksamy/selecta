@@ -11,15 +11,65 @@
 // BPM: that is said, rather than leaving every track out. A library track
 // that cannot be judged on a check that applies is left out and counted, so
 // the page can say how many and show them apart.
+//
+// How one pair is judged, `applies` and `judge`, is SET14's too: its
+// suggestions (suggestions.ts) judge each side of a place the same way.
 import type { LibraryTrack, SetcraftSet, TrackRef } from "./model.ts";
 import { chosenRef } from "./sequence.ts";
-import { checkPair, heard, KEY_MOVES, reason, type CheckSettings } from "./transitions.ts";
+import { checkPair, heard, KEY_MOVES, reason, type CheckSettings, type PairResult } from "./transitions.ts";
 
 export type Unjudged = "no key" | "no BPM";
 
+/** The checks that apply around one track: those switched on that it has a value for, and those it lacks. */
+export interface Applies {
+  byKey: boolean;
+  byBpm: boolean;
+  /** The checks switched on that the track cannot take part in, so they do not narrow. */
+  lacks: Unjudged[];
+}
+
+export function applies(ref: TrackRef, settings: CheckSettings): Applies {
+  const h = heard(ref.copy, ref.playingBpm, settings);
+  const lacks: Unjudged[] = [];
+  if (settings.enabled.key && !h.key) lacks.push("no key");
+  if (settings.enabled.bpm && h.bpm === undefined) lacks.push("no BPM");
+  return { byKey: settings.enabled.key && !!h.key, byBpm: settings.enabled.bpm && h.bpm !== undefined, lacks };
+}
+
+/** How a pair that mixes fits: why, the move's place in `KEY_MOVES` (0 is the same key), and how far the BPM is, as a fraction. */
+export interface Fit {
+  why: string;
+  move: number;
+  off: number;
+}
+
+/** A pair judged on the checks that apply: it fits, it fails one, or the other track lacks a value one needs. */
+export type Judged = { fit: Fit } | { fails: true } | { lacks: Unjudged[] };
+
+/**
+ * One pair judged as the filter and SET14's suggestions judge it, on the
+ * checks `on` says apply around the track already placed: a check switched
+ * off, or one that track has no value for, neither narrows nor ranks.
+ */
+export function judge(result: PairResult, on: Applies): Judged {
+  const lacks: Unjudged[] = [];
+  if (on.byKey && !result.key) lacks.push("no key");
+  if (on.byBpm && !result.bpm) lacks.push("no BPM");
+  if (lacks.length) return { lacks };
+  if ((on.byKey && !result.key!.ok) || (on.byBpm && !result.bpm!.ok)) return { fails: true };
+  const shown = { ...result, key: on.byKey ? result.key : null, bpm: on.byBpm ? result.bpm : null };
+  return {
+    fit: {
+      why: reason(shown) || "every check is off",
+      move: on.byKey ? KEY_MOVES.indexOf(result.key!.move!) : 0,
+      off: on.byBpm ? Math.abs(result.bpm!.deviation) : 0,
+    },
+  };
+}
+
 /** Why a library track passed, and where it sorts. */
 export interface Mix {
-  /** "8A → 9A, +2.1%": the move and the BPM change, as SET14's suggestions will say. */
+  /** "8A → 9A, +2.1%": the move and the BPM change, as SET14's suggestions say. */
   why: string;
   /** By the key move first, then by how far the BPM is: smaller is closer. */
   rank: number;
@@ -40,33 +90,19 @@ export interface MixFilter {
  * itself, and it is the one being matched.
  */
 export function mixFilter(tracks: LibraryTrack[], anchor: TrackRef, settings: CheckSettings): MixFilter {
-  const from = heard(anchor.copy, anchor.playingBpm, settings);
-  const anchorLacks: Unjudged[] = [];
-  if (settings.enabled.key && !from.key) anchorLacks.push("no key");
-  if (settings.enabled.bpm && from.bpm === undefined) anchorLacks.push("no BPM");
-  const byKey = settings.enabled.key && !!from.key;
-  const byBpm = settings.enabled.bpm && from.bpm !== undefined;
-
+  const on = applies(anchor, settings);
   const passed = new Map<string, Mix>();
   const unjudged: MixFilter["unjudged"] = [];
   for (const track of tracks) {
     if (track.id === anchor.libraryId) continue;
-    const result = checkPair(anchor, { libraryId: track.id, copy: track }, settings);
-    const lacks: Unjudged[] = [];
-    if (byKey && !result.key) lacks.push("no key");
-    if (byBpm && !result.bpm) lacks.push("no BPM");
-    if (lacks.length) {
-      unjudged.push({ track, lacks });
-      continue;
+    const judged = judge(checkPair(anchor, { libraryId: track.id, copy: track }, settings), on);
+    if ("lacks" in judged) unjudged.push({ track, lacks: judged.lacks });
+    else if ("fit" in judged) {
+      const { why, move, off } = judged.fit;
+      passed.set(track.id, { why, rank: move * 10 + Math.min(off, 9.99) });
     }
-    if (byKey && !result.key!.ok) continue;
-    if (byBpm && !result.bpm!.ok) continue;
-    const shown = { ...result, key: byKey ? result.key : null, bpm: byBpm ? result.bpm : null };
-    const move = byKey ? KEY_MOVES.indexOf(result.key!.move!) : 0;
-    const off = byBpm ? Math.min(Math.abs(result.bpm!.deviation), 9.99) : 0;
-    passed.set(track.id, { why: reason(shown) || "every check is off", rank: move * 10 + off });
   }
-  return { anchorLacks, passed, unjudged };
+  return { anchorLacks: on.lacks, passed, unjudged };
 }
 
 /** Tracks in the order `mixFilter`'s ranks give, closest first, or last with `desc`; a tie keeps the order it came in. */

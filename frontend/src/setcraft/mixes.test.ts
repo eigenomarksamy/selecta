@@ -20,14 +20,14 @@ const anchorOf = (key: string | undefined, bpm: number | undefined, playingBpm?:
 };
 const ids = (f: ReturnType<typeof mixFilter>) => [...f.passed.keys()].sort();
 
-// From 8A at 120: each move, each in another notation, and two keys no move reaches.
+// From 8A at 120: each conventional move, each in another notation, an energy boost (off by default) and a key no move reaches.
 const KEYS: LibraryTrack[] = [
   t("same", "Am", 120),
   t("up", "9A", 120),
   t("down", "12m", 120), // Open Key 12m is 7A
   t("relative", "C", 120), // 8B
-  t("far", "10A", 120),
-  t("diagonal", "9B", 120),
+  t("far", "10A", 120), // an energy boost, off by default
+  t("cross", "9B", 120),
 ];
 const MOVE_OF: Record<string, string> = { same: "same", up: "step", down: "step", relative: "relative" };
 
@@ -42,8 +42,8 @@ test("the tracks a move reaches pass, in any notation, and each move switched of
       `${off} off`,
     );
   }
-  assert.equal(mixFilter(KEYS, anchor, settings()).passed.get("up")!.why, "8A → 9A, +0.0%");
-  assert.equal(mixFilter(KEYS, anchor, settings()).passed.get("down")!.why, "8A → 7A, +0.0%");
+  assert.equal(mixFilter(KEYS, anchor, settings()).passed.get("up")!.why, "8A → 9A (+1 mix), +0.0%");
+  assert.equal(mixFilter(KEYS, anchor, settings()).passed.get("down")!.why, "8A → 7A (-1 mix), +0.0%");
 });
 
 /** From 120 at each ratio: the BPMs at -10% and +10% of its nominal value, and just outside them. */
@@ -65,7 +65,7 @@ test("each ratio passes the edges of its threshold and not past them, and switch
     assert.deepEqual(ids(mixFilter([t("nominal", "8A", high / 1.1)], anchor, settings({ ratios: off }))), [], `${ratio} off`);
   }
   const why = mixFilter([t("double", "8A", 236)], anchor, settings()).passed.get("double")!.why;
-  assert.equal(why, "8A → 8A, 1:2, -1.7%");
+  assert.equal(why, "8A → 8A (perfect mix), 1:2, -1.7%");
 });
 
 test("the chosen track's playing BPM counts, and with key lock off it pitches the key", () => {
@@ -101,7 +101,7 @@ test("a check the chosen track cannot take part in does not narrow, and says so"
   const noBpm = mixFilter(tracks, anchorOf("8A", undefined), settings());
   assert.deepEqual(noBpm.anchorLacks, ["no BPM"]);
   assert.deepEqual(ids(noBpm), ["far bpm", "near"], "keys alone");
-  assert.equal(noBpm.passed.get("near")!.why, "8A → 9A");
+  assert.equal(noBpm.passed.get("near")!.why, "8A → 9A (+1 mix)");
   const noKey = mixFilter(tracks, anchorOf(undefined, 120), settings());
   assert.deepEqual(noKey.anchorLacks, ["no key"]);
   assert.deepEqual(ids(noKey), ["far key", "near"], "BPMs alone");

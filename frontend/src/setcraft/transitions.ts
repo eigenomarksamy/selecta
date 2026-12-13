@@ -5,10 +5,18 @@
 // *Mixes with* filter judge a pair by these functions, never a copy of them,
 // so a set's settings mean the same thing everywhere.
 //
-// - **Key:** Camelot's conventional moves, the same key, one step round the
-//   wheel and the relative major or minor, each switched on or off. With key
-//   lock off, a track played at another BPM is pitched, and its key moves by
-//   12·log2(playing ÷ own) semitones, rounded, before the check.
+// - **Key:** eight moves round the Camelot wheel, each named as DJs name it
+//   and each switched on or off. Camelot's conventional ones are on by
+//   default: the same key (a perfect mix), one step either way (a -1 or +1
+//   mix) and the relative major or minor (a scale change). Four more are off
+//   by default (SET14): an energy boost, two steps up; a diagonal mix, a step
+//   and the other mode, 1A → 12B and 1B → 2A; a jaw's mix, seven steps up,
+//   which is a semitone; and a mood shifter, three steps and the other mode,
+//   1A → 4B and 1B → 10A. An energy boost and a jaw's mix go up only, so
+//   3A → 1A is no move; a diagonal mix and a mood shifter read the same
+//   either way, 12B → 1A being the chart's 12B row. With key lock off, a track played at another BPM
+//   is pitched, and its key moves by 12·log2(playing ÷ own) semitones,
+//   rounded, before the check.
 // - **BPM:** two BPMs mix when the second is within a threshold of the first
 //   at an allowed ratio, 1:1, 1:2, 2:1, 3:4 or 4:3 (outgoing to incoming). The
 //   ratio that comes closest is the one reported.
@@ -19,13 +27,26 @@ import { camelot, readKey, type Key } from "./keys.ts";
 import type { SetcraftSet, TrackCopy, TrackRef } from "./model.ts";
 import { chosenRef } from "./sequence.ts";
 
-export const KEY_MOVES = ["same", "step", "relative"] as const;
+/**
+ * The moves, closest first: suggestions and the *Mixes with* filter rank by
+ * this order. Camelot's conventional three, then the four SET14 added, off
+ * by default, in the order DJs' charts list them.
+ */
+export const KEY_MOVES = ["same", "step", "relative", "boost", "diagonal", "jaws", "mood"] as const;
 export type KeyMove = (typeof KEY_MOVES)[number];
 
+/** The moves a set allows until its checks say otherwise. */
+export const CONVENTIONAL_MOVES: readonly KeyMove[] = ["same", "step", "relative"];
+
+/** Each move's switch in a set's checks: its name, and what it is round the wheel. */
 export const KEY_MOVE_NAMES: Record<KeyMove, string> = {
-  same: "the same key",
-  step: "one step round the wheel",
-  relative: "the relative major or minor",
+  same: "Perfect mix: the same key",
+  step: "-1 and +1 mix: one step round the wheel",
+  relative: "Scale change: the relative major or minor",
+  boost: "Energy boost: two steps up, 1A → 3A",
+  diagonal: "Diagonal mix: a step and the other mode, 1A → 12B, 1B → 2A",
+  jaws: "Jaw's mix: seven steps up, a semitone, 1A → 8A",
+  mood: "Mood shifter: three steps and the other mode, 1A → 4B, 1B → 10A",
 };
 
 /** Outgoing to incoming: 1:2 is a track at twice the BPM of the one before it. */
@@ -65,7 +86,7 @@ const all = <K extends string>(keys: readonly K[], value: boolean) => Object.fro
 
 export const DEFAULT_CHECKS: CheckSettings = {
   enabled: all(CHECKS, true),
-  moves: all(KEY_MOVES, true),
+  moves: Object.fromEntries(KEY_MOVES.map((m) => [m, CONVENTIONAL_MOVES.includes(m)])) as Record<KeyMove, boolean>,
   keyLock: true,
   bpmPercent: 10,
   ratios: all(RATIOS, true),
@@ -122,12 +143,48 @@ export function pitchShift(own: number | undefined, playing: number | undefined)
   return Math.round(12 * Math.log2(playing / own)) || 0;
 }
 
-/** Which of Camelot's conventional moves takes `from` to `to`, or null for none of them. */
+/**
+ * Which move takes `from` to `to`, whether or not a set allows it, or null
+ * for none. An energy boost and a jaw's mix go up only: 3A → 1A is no move.
+ */
 export function keyMove(from: Key, to: Key): KeyMove | null {
-  if (from.number === to.number) return from.mode === to.mode ? "same" : "relative";
-  if (from.mode !== to.mode) return null;
   const apart = mod12(to.number - from.number);
-  return apart === 1 || apart === 11 ? "step" : null;
+  if (from.mode === to.mode) {
+    if (apart === 0) return "same";
+    if (apart === 1 || apart === 11) return "step";
+    if (apart === 2) return "boost";
+    if (apart === 7) return "jaws";
+    return null;
+  }
+  if (apart === 0) return "relative";
+  // Minor (A) to major (B) and back: a diagonal mix goes 1A → 12B or 1B → 2A,
+  // a mood shifter 1A → 4B or 1B → 10A.
+  const minorToMajor = from.mode === "minor";
+  if (apart === (minorToMajor ? 11 : 1)) return "diagonal";
+  if (apart === (minorToMajor ? 3 : 9)) return "mood";
+  return null;
+}
+
+/** A move by its name, as a DJ says it: "+1 mix" and "-1 mix" for a step up and down. */
+export function moveName(result: KeyResult): string | null {
+  switch (result.move) {
+    case null:
+      return null;
+    case "step":
+      return mod12(result.to.number - result.from.number) === 1 ? "+1 mix" : "-1 mix";
+    case "same":
+      return "perfect mix";
+    case "relative":
+      return "scale change";
+    case "boost":
+      return "energy boost";
+    case "diagonal":
+      return "diagonal mix";
+    case "jaws":
+      return "jaw's mix";
+    case "mood":
+      return "mood shifter";
+  }
 }
 
 /** A track as the checks see it: the key it is heard in and the BPM it is played at. */
@@ -262,7 +319,13 @@ export function bpmStep(result: BpmResult): string {
   return result.ratio === "1:1" ? percent(result.deviation) : `${result.ratio}, ${percent(result.deviation)}`;
 }
 
-/** Why a pair mixes, or why it does not, in one line: "8A → 9A, +2.1%". What cannot be judged is left out. */
+/** "8A → 9A (+1 mix)": the step with its move's name, or the step alone when no move makes it. */
+export function keyWords(result: KeyResult): string {
+  const name = moveName(result);
+  return name ? `${keyStep(result)} (${name})` : keyStep(result);
+}
+
+/** Why a pair mixes, or why it does not, in one line: "8A → 9A (+1 mix), +2.1%". What cannot be judged is left out. */
 export function reason(result: PairResult): string {
-  return [result.key && keyStep(result.key), result.bpm && bpmStep(result.bpm)].filter(Boolean).join(", ");
+  return [result.key && keyWords(result.key), result.bpm && bpmStep(result.bpm)].filter(Boolean).join(", ");
 }

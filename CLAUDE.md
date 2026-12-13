@@ -1358,8 +1358,16 @@ added the entry.
 - **A set's transitions are checked, and its warnings are one list** (SET9,
   `transitions.ts`, `warnings.ts`, `Warnings.tsx`, under the order). **The
   rules live in `transitions.ts` alone**, which SET14's suggestions and SET20's
-  filter are to call, never copy: Camelot's three moves (the same key, one step
-  round the wheel, the relative major or minor), and two BPMs within a
+  filter call, never copy: eight moves round the Camelot wheel, each named
+  as DJs' harmonic-mixing charts name it (`moveName`) and switched on or off
+  in the set's checks. Camelot's conventional three are on by default, the
+  same key (*perfect mix*), one step either way (*-1* or *+1 mix*) and the
+  relative major or minor (*scale change*); four more are off by default
+  (SET14): *energy boost*, two steps up, *jaw's mix*, seven up (a
+  semitone), both up only, and *diagonal mix* (1A → 12B, 1B → 2A) and *mood
+  shifter* (1A → 4B, 1B → 10A), which read the same either way. A set saved
+  before them reads them as off. `KEY_MOVES` is in rank order, closest
+  first. And two BPMs within a
   threshold, 10%, at 1:1, 1:2, 2:1, 3:4 or 4:3, outgoing to incoming, the
   closest allowed ratio answering, with a 1e-9 margin so a BPM exactly at the
   edge passes. A playing BPM counts over the track's own, and with key lock off
@@ -1395,6 +1403,30 @@ added the entry.
   `SetEditor` holds the filter (`MixState`), so the order's and pool's rows
   can set it; on `#/sets/library` the table holds its own. Filtering and
   sorting the developer's 3,795 tracks takes about 5 ms in Node.
+- **Suggestions rank the tracks that fit a place in the order** (SET14,
+  `suggestions.ts`, `Suggestions.tsx`, a *Suggestions* section under the
+  warnings). A place is a gap (the end, or a position typed), an empty slot
+  (its row's *suggest*), or a track of a transition that does not mix, for
+  alternatives to it (*instead of #n* on the warning); `SetEditor` holds it,
+  so those buttons can choose it. A track fits when it mixes in from the
+  chosen track before the place and out into the one after, each side judged
+  by `mixes.ts`'s `judge`, the same judge as SET20's filter, so the three
+  never disagree; a side with no track, or an empty slot beside the place, is
+  not a pair. **The ranking is fixed**: the worse side's move, in
+  `KEY_MOVES`' order, so the four further moves, when switched on, come
+  after the conventional ones, then the better's, then the larger BPM change, then the smaller, then the
+  candidates' own order, so the same set and library always rank alike. Each
+  side says why, its move named (`8A → 9A (+1 mix), +2.1%`), as SET20's
+  *Mix* column and the warnings now do too. Candidates are the library's tracks, or
+  the pool's alone when asked, a pool track counting at its playing BPM; the
+  tracks around the place and the one being replaced are never suggested,
+  and the rest of the set's tracks are marked. Placing one goes through
+  `place`: into a gap, chosen in the empty slot (`chooseInSlot`), or in the
+  replaced track's slot with that track to the pool (`replaceChosen`), so
+  nothing the user wrote is lost. After a gap, the place moves to just after
+  the track added, so a set is built one suggestion at a time. Suggestions
+  for a slot over the developer's 3,795 tracks take about 7 ms in Node and
+  appear in about 44 ms in the page.
 - **A library's gaps are filled from another** (SET18, `fill.ts`,
   `FillGaps` in `LibraryPage.tsx`, on the library page and in a set's
   *Library* section): a folder's library has only its tags, and on the
@@ -1479,6 +1511,24 @@ added the entry.
     the page: the browser build's CSP refuses a `data:` image there, and the
     file is outside it. *Copy as HTML* writes `text/html` with the text export
     as its `text/plain`.
+
+**Verified** (SET14, 2026-12-13) with Chrome through `playwright-core`, in
+`selecta web` and in the browser build under `wrangler dev`, with the
+developer's collection XML (3,795 tracks) and a 12-track set from it imported
+through *Import…*, with an empty slot at #6 and a track at #10 that mixes with
+neither side: the empty slot's suggestions, by mouse and by keyboard alone,
+put in the slot; alternatives to #10 from its warning's *instead of #10*,
+swapped in, the old track in the pool and the warning gone; the end of the
+order, from the library and from the pool alone, and with the energy boost
+switched on in the set's checks (753 tracks fit, then 932); a typed
+position; and one added at the end, the next suggestions following it.
+Every list, its count and its first 20 rows with their reasons, each move
+named, equal to `suggest` run in Node on the session the tab saved. The
+warning on a pair two steps apart names it, `energy boost, which this set's
+checks switch off`. Suggestions for the empty slot appear a median of 44 ms
+after the click in both builds, the first time 55 and 54 ms. A phone's
+width in light and dark without sideways scrolling. No console error. 175
+tests in `npm test`.
 
 **Verified** (SET20, 2026-12-10) with Chrome through `playwright-core`, in
 `selecta web` and in the browser build under `wrangler dev`, with the

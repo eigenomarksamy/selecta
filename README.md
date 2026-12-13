@@ -117,7 +117,7 @@ feature as a whole; the rows under it are its parts.
 | | Report tables | Any CSV under `out/`, paged, filtered and sorted server-side; audio paths get a play button | — | done — files over 64 MB are paged only |
 | | Beat grid and phrase view | `analyze`'s phrases on a timeline, with playback | — | planned — opens as a table today |
 | | Access from other devices | — | — | n/a, deliberately — bound to 127.0.0.1, see below |
-| setcraft | *(the page)* | Composes and documents DJ sets: **Sets** in the sidebar, in `selecta web` and the browser build alike | A library | done — its first version, imports, transition checks with a set's warnings, and the library filtered to what mixes; slots and suggestions are planned (plan, the SET lane) |
+| setcraft | *(the page)* | Composes and documents DJ sets: **Sets** in the sidebar, in `selecta web` and the browser build alike | A library | done — its first version, imports, transition checks with a set's warnings, the library filtered to what mixes, and suggestions by key and BPM for a place in a set; slots are planned (plan, the SET lane) |
 | | Library | A Rekordbox collection XML read in the tab, or a `selecta library` report; keys in Camelot, Open Key or musical names; tracks lacking a value flagged | The XML, or `library_<name>.json` | done |
 | | Sets | Any number, each with its properties, artwork, an order and a pool, reordered by dragging or by keyboard, with the playing BPM and length beside a track's own | — | done |
 | | Setcraft file | Sets exported and imported again, matched to the library by id, path, then artist, title and length; the tab keeps its session through a reload | `<name>.setcraft.json` | done |
@@ -907,6 +907,17 @@ exported as written.
   set is marked. Tracks move by dragging or by keyboard alone. A track's
   playing BPM and length, and a note, sit beside its own values, which never
   change, and a track played twice is flagged.
+- **Keys and BPMs:** each pair of neighbouring tracks is checked by its key
+  move, named as DJs name it: a perfect mix (the same key), a -1 or +1 mix
+  (one step round the Camelot wheel) or a scale change (the relative major
+  or minor), with an energy boost, a diagonal mix, a jaw's mix and a mood
+  shifter to switch on for a set, and by BPMs within 10% at 1:1, half, double, 3:4 or 4:3, each rule tuned or
+  switched off per set, and what does not mix is a warning to mark as seen or
+  dismiss. By the same rules, the library narrows to the tracks that mix with
+  one, and *Suggestions* ranks the tracks that fit a place in the set (the
+  end, a position, an empty slot, or instead of a track that does not mix)
+  with the tracks either side of it, by the key move and then the BPM, each
+  saying why, such as `8A → 9A (+1 mix), +2.1%`, and placed in one click.
 - **Kept in the tab, and in files:** the tab keeps its sets through a reload and
   forgets them when it closes. *Export* writes `<name>.setcraft.json`, which
   imports again later, matched to the library by id, path, then artist, title

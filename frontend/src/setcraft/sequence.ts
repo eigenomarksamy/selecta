@@ -87,6 +87,31 @@ export function orderToPool(set: SetcraftSet, index: number): SetcraftSet {
   return { ...removeFromOrder(set, index), pool: ref ? [...set.pool, ref] : set.pool };
 }
 
+/**
+ * A track chosen in the slot at `index`, as one of its candidates: added to
+ * them if it is not one already. For a slot with nothing chosen (SET14).
+ */
+export function chooseInSlot(set: SetcraftSet, index: number, ref: TrackRef): SetcraftSet {
+  const slot = set.slots[index];
+  if (!slot) return set;
+  const has = slot.candidates.some((c) => c.libraryId === ref.libraryId);
+  const next: Slot = { ...slot, candidates: has ? slot.candidates : [...slot.candidates, ref], chosen: ref.libraryId };
+  return { ...set, slots: set.slots.map((s, i) => (i === index ? next : s)) };
+}
+
+/**
+ * The track chosen in the slot at `index` swapped for another (SET14), and
+ * the one it replaces to the end of the pool, with its note and playing
+ * values, so nothing the user wrote is lost. The slot keeps its id and note.
+ */
+export function replaceChosen(set: SetcraftSet, index: number, ref: TrackRef): SetcraftSet {
+  const slot = set.slots[index];
+  const old = slot && chosenRef(slot);
+  if (!slot || !old) return set;
+  const next: Slot = { ...slot, candidates: [...slot.candidates.filter((c) => c !== old), ref], chosen: ref.libraryId };
+  return { ...set, slots: set.slots.map((s, i) => (i === index ? next : s)), pool: [...set.pool, old] };
+}
+
 export type TrackField = "note" | "playingBpm" | "playingSeconds";
 export type Where = { in: "order" | "pool"; index: number };
 

@@ -47,6 +47,7 @@ import { isLibraryReport, parseLibraryFile, readSelectaLibrary } from "./selecta
 import { addToOrder, addToPool, chosenRef } from "./sequence.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
 import { updateSession, useSession } from "./store.ts";
+import { whereInSet } from "./suggestions.ts";
 
 const PAGE = 100;
 
@@ -429,7 +430,7 @@ export function LibraryTable({
   onMix?: (mix: MixState) => void;
 }) {
   const summary = useMemo(() => summarize(library), [library]);
-  const inSet = useMemo(() => (target ? idsIn(target) : null), [target]);
+  const inSet = useMemo(() => (target ? whereInSet(target) : null), [target]);
   const [typed, setTyped] = useState("");
   const [text, setText] = useState("");
   const [bpm, setBpm] = useState(["", ""]);
@@ -762,17 +763,6 @@ export function MixButton({ title, onClick }: { title: string; onClick: () => vo
       ⇄
     </button>
   );
-}
-
-/** Where each library track is in a set: "order" or "pool", the order winning when it is in both. */
-function idsIn(set: SetcraftSet): Map<string, "order" | "pool"> {
-  const where = new Map<string, "order" | "pool">();
-  for (const ref of set.pool) where.set(ref.libraryId, "pool");
-  for (const slot of set.slots) {
-    const ref = chosenRef(slot);
-    if (ref) where.set(ref.libraryId, "order");
-  }
-  return where;
 }
 
 function TrackRow({

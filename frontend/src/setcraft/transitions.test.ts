@@ -11,6 +11,7 @@ import {
   heard,
   KEY_MOVES,
   keyMove,
+  moveName,
   pairs,
   percent,
   pitchShift,
@@ -69,11 +70,55 @@ test("every conventional move mixes, from every key, in all three notations", ()
   }
 });
 
+/**
+ * The four moves beyond the conventional ones, from `k`, written out as the
+ * chart has them: two steps up, seven steps up, and from a minor key one
+ * step down into major (1A → 12B) or three up (1A → 4B), from a major key one
+ * step up into minor (1B → 2A) or three down (1B → 10A).
+ */
+function reachedFurther(k: Key): [KeyMove, Key][] {
+  const minor = k.mode === "minor";
+  const other = minor ? "major" : "minor";
+  return [
+    ["boost", { number: around(k.number + 2), mode: k.mode }],
+    ["jaws", { number: around(k.number + 7), mode: k.mode }],
+    ["diagonal", { number: around(k.number + (minor ? -1 : 1)), mode: other }],
+    ["mood", { number: around(k.number + (minor ? 3 : -3)), mode: other }],
+  ];
+}
+
+const allMoves = (): CheckSettings => settings({ moves: Object.fromEntries(KEY_MOVES.map((m) => [m, true])) as Record<KeyMove, boolean> });
+
+test("the four further moves are named from every key, in all three notations, off by default and mixing when switched on", () => {
+  for (const from of ALL_KEYS) {
+    for (const [move, to] of reachedFurther(from)) {
+      for (const [a, b] of notations(from).map((n, i) => [n, notations(to)[i]])) {
+        const off = checkPair(at(a), at(b), settings()).key!;
+        assert.equal(off.move, move, `${a} → ${b} is ${move}`);
+        assert.equal(off.ok, false, `${a} → ${b}: ${move} is off by default`);
+        assert.equal(checkPair(at(a), at(b), allMoves()).key!.ok, true, `${a} → ${b} mixes with ${move} on`);
+      }
+    }
+  }
+  // The chart's own rows.
+  const chart: [string, string, KeyMove][] = [["1A", "3A", "boost"], ["1A", "12B", "diagonal"], ["1B", "2A", "diagonal"], ["1A", "8A", "jaws"], ["1A", "4B", "mood"], ["1B", "10A", "mood"], ["12B", "2B", "boost"]];
+  for (const [a, b, move] of chart) assert.equal(keyMove(readKey(a)!, readKey(b)!), move, `${a} → ${b}`);
+});
+
+test("an energy boost and a jaw's mix go up only; a diagonal mix and a mood shifter read the same either way", () => {
+  for (const [a, b] of [["3A", "1A"], ["8A", "1A"], ["3B", "1B"], ["8B", "1B"]]) {
+    assert.equal(keyMove(readKey(a)!, readKey(b)!), null, `${a} → ${b}`);
+  }
+  // Back from major to minor, as the chart's B rows have them.
+  assert.equal(keyMove(readKey("12B")!, readKey("1A")!), "diagonal");
+  assert.equal(keyMove(readKey("4B")!, readKey("1A")!), "mood");
+});
+
 test("every other pair of keys is none of the moves, in all three notations", () => {
-  const s = settings();
+  const s = allMoves();
   let checked = 0;
   for (const from of ALL_KEYS) {
-    const near = new Set(reached(from).map(([, k]) => camelot(k)));
+    const near = new Set([...reached(from), ...reachedFurther(from)].map(([, k]) => camelot(k)));
     for (const to of ALL_KEYS) {
       if (near.has(camelot(to))) continue;
       for (const [a, b] of notations(from).map((n, i) => [n, notations(to)[i]])) {
@@ -84,15 +129,25 @@ test("every other pair of keys is none of the moves, in all three notations", ()
       }
     }
   }
-  // 24 keys, 20 others each that no move reaches, in 3 notations.
-  assert.equal(checked, 24 * 20 * 3);
-  assert.equal(keyMove(readKey("8A")!, readKey("9B")!), null, "a step and a change of mode at once is not a move");
+  // 24 keys, 16 others each that no move reaches, in 3 notations.
+  assert.equal(checked, 24 * 16 * 3);
+  assert.equal(keyMove(readKey("8A")!, readKey("9B")!), null, "a step up and a change of mode from minor is not a move");
+});
+
+test("each move has its name: a step says which way", () => {
+  const named = (a: string, b: string) => moveName(checkKey(heard({ key: a }, undefined, allMoves()), heard({ key: b }, undefined, allMoves()), allMoves())!);
+  assert.deepEqual(
+    [["8A", "8A"], ["8A", "7A"], ["8A", "9A"], ["8A", "10A"], ["8A", "8B"], ["8A", "7B"], ["8A", "3A"], ["8A", "11B"], ["8A", "2A"]].map(([a, b]) => named(a, b)),
+    ["perfect mix", "-1 mix", "+1 mix", "energy boost", "scale change", "diagonal mix", "jaw's mix", "mood shifter", null],
+  );
+  assert.equal(named("12A", "1A"), "+1 mix", "round the wheel");
+  assert.equal(named("1B", "12B"), "-1 mix");
 });
 
 test("each move is switched off on its own, and the others still mix", () => {
   for (const off of KEY_MOVES) {
-    const s = settings({ moves: { ...DEFAULT_CHECKS.moves, [off]: false } });
-    for (const [move, to] of reached({ number: 8, mode: "minor" })) {
+    const s = settings({ moves: { ...allMoves().moves, [off]: false } });
+    for (const [move, to] of [...reached({ number: 8, mode: "minor" }), ...reachedFurther({ number: 8, mode: "minor" })]) {
       const result = checkPair(at("Am"), at(camelot(to)), s).key!;
       assert.equal(result.ok, move !== off, `${off} off: 8A → ${camelot(to)}`);
     }
@@ -225,10 +280,10 @@ test("what cannot be judged is left out, not failed", () => {
   assert.equal(checkKey(heard({}, undefined, s), heard({ key: "8A" }, undefined, s), s), null);
 });
 
-test("a pair's reason reads as SET14's suggestions will: 8A → 9A, +2.1%", () => {
+test("a pair's reason reads as SET14's suggestions do: 8A → 9A (+1 mix), +2.1%", () => {
   const s = settings();
-  assert.equal(reason(checkPair(at("8A", 120), at("9A", 122.5), s)), "8A → 9A, +2.1%");
-  assert.equal(reason(checkPair(at("8A", 120), at("8B", 236), s)), "8A → 8B, 1:2, -1.7%");
+  assert.equal(reason(checkPair(at("8A", 120), at("9A", 122.5), s)), "8A → 9A (+1 mix), +2.1%");
+  assert.equal(reason(checkPair(at("8A", 120), at("8B", 236), s)), "8A → 8B (scale change), 1:2, -1.7%");
   assert.equal(reason(checkPair({ libraryId: "x", copy: { bpm: 120 } }, at("8A", 120), s)), "+0.0%");
   assert.equal(percent(-0.0004), "+0.0%", "no minus on a rounded zero");
   assert.equal(percent(0.1), "+10.0%");

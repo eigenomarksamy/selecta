@@ -10,11 +10,13 @@
 import { useEffect, useState } from "react";
 import { plural } from "../format";
 import type { SetcraftSet, TrackRef } from "./model.ts";
+import type { Target } from "./suggestions.ts";
 import { Flag } from "./SetExport.tsx";
 import {
   CHECK_NAMES,
   CHECKS,
   checkSettings,
+  CONVENTIONAL_MOVES,
   DEFAULT_CHECKS,
   KEY_MOVE_NAMES,
   KEY_MOVES,
@@ -28,7 +30,18 @@ type Change = (edit: (set: SetcraftSet) => SetcraftSet) => void;
 
 const name = (ref: TrackRef) => ref.copy.title ?? ref.copy.artist ?? ref.libraryId;
 
-export function Warnings({ set, warnings, change }: { set: SetcraftSet; warnings: Warning[]; change: Change }) {
+export function Warnings({
+  set,
+  warnings,
+  change,
+  onSuggest,
+}: {
+  set: SetcraftSet;
+  warnings: Warning[];
+  change: Change;
+  /** Show SET14's suggestions: here, alternatives to either track of a transition that does not mix. */
+  onSuggest?: (target: Target) => void;
+}) {
   const [showDismissed, setShowDismissed] = useState(false);
   const dismissed = warnings.filter((w) => w.state === "dismissed").length;
   const fresh = warnings.filter((w) => w.state === "new").length;
@@ -61,6 +74,21 @@ export function Warnings({ set, warnings, change }: { set: SetcraftSet; warnings
               </span>
               <span className="warning-text">{w.text}</span>
               <span className="warning-actions">
+                {onSuggest && (w.kind === "key" || w.kind === "bpm") && w.positions.length === 2 && (
+                  <>
+                    {w.positions.map((p) => (
+                      <button
+                        key={p}
+                        className="ghost small"
+                        aria-label={`Suggest alternatives to #${p + 1}`}
+                        title={`The tracks that could take #${p + 1}'s place, by key and BPM`}
+                        onClick={() => onSuggest({ at: "replace", index: p })}
+                      >
+                        instead of #{p + 1}
+                      </button>
+                    ))}
+                  </>
+                )}
                 {w.state === "new" && (
                   <button className="ghost small" onClick={() => mark(w, "acknowledged")}>
                     seen
@@ -123,9 +151,17 @@ function Checks({ set, change }: { set: SetcraftSet; change: Change }) {
         </fieldset>
         <fieldset className="export-fieldset" disabled={!s.enabled.key}>
           <legend>Keys: the moves that mix</legend>
-          {KEY_MOVES.map((m) => (
-            <Flag key={m} id={id(m)} label={KEY_MOVE_NAMES[m]} checked={s.moves[m]} onChange={(on) => save({ ...s, moves: { ...s.moves, [m]: on } })} />
-          ))}
+          <div className="check-group">
+            {KEY_MOVES.filter((m) => CONVENTIONAL_MOVES.includes(m)).map((m) => (
+              <Flag key={m} id={id(m)} label={KEY_MOVE_NAMES[m]} checked={s.moves[m]} onChange={(on) => save({ ...s, moves: { ...s.moves, [m]: on } })} />
+            ))}
+          </div>
+          <p className="help">Four more, off until you switch them on. They suggest and pass more pairs, each for an effect:</p>
+          <div className="check-group">
+            {KEY_MOVES.filter((m) => !CONVENTIONAL_MOVES.includes(m)).map((m) => (
+              <Flag key={m} id={id(m)} label={KEY_MOVE_NAMES[m]} checked={s.moves[m]} onChange={(on) => save({ ...s, moves: { ...s.moves, [m]: on } })} />
+            ))}
+          </div>
           <Flag
             id={id("key-lock")}
             label="Key lock: a playing BPM keeps the key"

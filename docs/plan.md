@@ -114,7 +114,8 @@ since [SET5](#set5), a set's order and pool since [SET6](#set6), and its
 exports as text, `.m3u8` and HTML since [SET12](#set12), which completed its
 first version on 2026-11-30 and gave it its sidebar entry, **Sets**. Its
 transition checks and a set's warnings exist since [SET9](#set9), and the
-library's *Mixes with* filter since [SET20](#set20).
+library's *Mixes with* filter since [SET20](#set20), and suggestions by key
+and BPM for a place in a set since [SET14](#set14).
 [SET17](#set17) takes the developer's comments on moving around it.
 
 ## Rules every phase keeps
@@ -1698,7 +1699,8 @@ setcraft until the first version is complete: the area is reached by typing
 *done when* includes it. SET12 added it on 2026-11-30.
 
 **Later, and not tickets:** generating a set automatically, optimising its
-order, harmonic strategies beyond Camelot's conventional moves, objectives to
+order, harmonic strategies beyond the eight named moves (SET14 added four to
+Camelot's conventional ones, off by default, on 2026-12-13), objectives to
 optimise for, comparing a set's versions, and analysis of a set's musical
 progression beyond key and BPM. Uploading recordings or linking them, folders
 and archives of sets, and public share links are not planned at all.
@@ -2178,7 +2180,7 @@ and archives of sets, and public share links are not planned at all.
   console error. `_headers` didn't change.
 
 <a id="set14"></a>
-### SET14 · Suggestions by key and BPM · m
+### SET14 · Suggestions by key and BPM · m · *done*
 
 - **Change:** for a position or a slot, the library's tracks ranked by how well
   they fit the chosen tracks before and after it, under SET9's rules and the
@@ -2188,10 +2190,45 @@ and archives of sets, and public share links are not planned at all.
   pool alone when the user asks. Tracks already in the set are marked. Each
   suggestion says why, such as `8A → 9A, +2.1%`. Key and BPM are the only
   grounds.
+  - **The moves by name** (added 2026-12-13, the developer's request, from
+    a harmonic-mixing chart): every move is named as DJs name it, in the
+    suggestions, the *Mixes with* filter and the warnings: *perfect mix*,
+    *-1 mix*, *+1 mix* and *scale change* for SET9's moves, such as
+    `8A → 9A (+1 mix), +2.1%`. Four more moves join SET9's rules as checks a
+    set can switch on, off by default so nothing changes until it does:
+    *energy boost* (1A → 3A), *diagonal mix* (1A → 12B, 1B → 2A), *jaw's
+    mix* (1A → 8A) and *mood shifter* (1A → 4B, 1B → 10A). Switched on,
+    they rank after the conventional moves.
 - **Done when:** tests check the ranking and its reasons on a fixture library.
   On the developer's library, suggestions for a slot are measured to appear in
-  under 100 ms.
+  under 100 ms. Tests check every move of the chart, from every key, by its
+  name, off by default and mixing when switched on.
 - **Needs:** [SET9](#set9).
+- **Result:** `suggestions.ts`, and a *Suggestions* section on a set's page
+  under its warnings (`Suggestions.tsx`). The place is the end of the order
+  or a typed position, an empty slot from its row's *suggest*, or either
+  track of a transition that does not mix, from the warning's *instead of
+  #n*. Each side of the place is judged by the judge SET20's filter uses,
+  now `mixes.ts`'s `judge`, so suggestions, the filter and the warnings
+  never disagree. With two neighbours the ranking is the worse side's move,
+  then the better's, then the larger BPM change, then the smaller, then the
+  library's order; each side's reason shows in its own column. The pool
+  alone is a switch, its tracks at their playing BPMs. A suggestion is
+  placed in one click: into the gap, chosen in the slot, or swapped in, the
+  replaced track going to the pool. Every move is named, and the four
+  further moves are switched on in the set's *Checks*, under the
+  conventional ones; a warning on a switched-off one names it, `energy
+  boost, which this set's checks switch off`, and one no move makes says
+  `none of the eight moves`. Checked against the developer's chart, all 24
+  keys by its eight columns, 192 pairs, each named as the chart names it,
+  and against a reference of Camelot's conventional mixes, all 576 pairs of
+  keys. 175 tests in `npm test`, 14 of them new.
+  **Measured** on the developer's XML (3,795 tracks): for an empty slot of a
+  12-track set, about 7 ms in Node, and 44 ms from the click to the rows
+  drawn in `selecta web` and in the browser build, the first time 55 and
+  54 ms. Checked with Chrome through `playwright-core` in both builds, each
+  list equal to `suggest` in Node on the session the tab saved
+  ([log](#log)).
 
 <a id="set15"></a>
 ### SET15 · Versions, and the set as played · s
@@ -2950,6 +2987,15 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-12-13 · SET14** · Done: suggestions by key and BPM for a place in
+  a set, an empty slot, a gap or a track of a flagged transition, ranked by
+  the move and then the BPM, from the library or the pool alone, every move
+  named as DJs name it, with four more moves a set can switch on (the
+  developer's request, which revises the lane's line on strategies beyond
+  Camelot's conventional moves), checked in
+  both builds against the same ranking run in Node on the developer's XML,
+  and appearing in about 44 ms. Its issue,
+  [#54](https://github.com/eigenomarksamy/selecta/issues/54), closes.
 - **2026-12-10 · SET20** · Done: the library's *Mixes with* filter, by SET9's
   rules, around a set's track or any row, checked in both builds against
   the same rules run in Node on the developer's XML. Its issue,
