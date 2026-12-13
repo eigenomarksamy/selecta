@@ -184,6 +184,8 @@ export interface Unresolved {
   /** Its positions in the order, 1-based, and whether the pool holds it. */
   positions: number[];
   inPool: boolean;
+  /** The slots it is a candidate of without being chosen (SET7), 1-based. */
+  candidateIn: number[];
   /** Where the library has tracks it could be. */
   candidates: LibraryTrack[];
 }
@@ -203,21 +205,25 @@ export function unresolved(set: SetcraftSet, library: Library | null, found: Loo
   if (!library) return [];
   const kept = new Set(keptPlaceholders(set));
   const out = new Map<string, Unresolved>();
-  const note = (ref: TrackRef, position?: number) => {
+  const note = (ref: TrackRef, position?: number, candidate = false) => {
     if (found.byId.has(ref.libraryId) || kept.has(ref.libraryId)) return;
     let entry = out.get(ref.libraryId);
     if (!entry) {
       const match = matchLine(ref.copy, index);
       const candidates = match === null ? [] : "track" in match ? [match.track] : match.candidates;
-      entry = { libraryId: ref.libraryId, copy: ref.copy, positions: [], inPool: false, candidates };
+      entry = { libraryId: ref.libraryId, copy: ref.copy, positions: [], inPool: false, candidateIn: [], candidates };
       out.set(ref.libraryId, entry);
     }
     if (position === undefined) entry.inPool = true;
+    else if (candidate) entry.candidateIn.push(position);
     else entry.positions.push(position);
   };
   set.slots.forEach((slot, i) => {
     const ref = chosenRef(slot);
     if (ref) note(ref, i + 1);
+  });
+  set.slots.forEach((slot, i) => {
+    for (const c of slot.candidates) if (c.libraryId !== slot.chosen) note(c, i + 1, true);
   });
   set.pool.forEach((ref) => note(ref));
   return [...out.values()];

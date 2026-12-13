@@ -117,7 +117,7 @@ feature as a whole; the rows under it are its parts.
 | | Report tables | Any CSV under `out/`, paged, filtered and sorted server-side; audio paths get a play button | — | done — files over 64 MB are paged only |
 | | Beat grid and phrase view | `analyze`'s phrases on a timeline, with playback | — | planned — opens as a table today |
 | | Access from other devices | — | — | n/a, deliberately — bound to 127.0.0.1, see below |
-| setcraft | *(the page)* | Composes and documents DJ sets: **Sets** in the sidebar, in `selecta web` and the browser build alike | A library | done — its first version, imports, transition checks with a set's warnings, the library filtered to what mixes, and suggestions by key and BPM for a place in a set; slots are planned (plan, the SET lane) |
+| setcraft | *(the page)* | Composes and documents DJ sets: **Sets** in the sidebar, in `selecta web` and the browser build alike | A library | done — its first version, imports, transition checks with a set's warnings, the library filtered to what mixes, suggestions by key and BPM for a place in a set, and building by slots with candidates (plan, the SET lane) |
 | | Library | A Rekordbox collection XML read in the tab, or a `selecta library` report; keys in Camelot, Open Key or musical names; tracks lacking a value flagged | The XML, or `library_<name>.json` | done |
 | | Sets | Any number, each with its properties, artwork, an order and a pool, reordered by dragging or by keyboard, with the playing BPM and length beside a track's own | — | done |
 | | Setcraft file | Sets exported and imported again, matched to the library by id, path, then artist, title and length; the tab keeps its session through a reload | `<name>.setcraft.json` | done |
@@ -918,6 +918,11 @@ exported as written.
   end, a position, an empty slot, or instead of a track that does not mix)
   with the tracks either side of it, by the key move and then the BPM, each
   saying why, such as `8A → 9A (+1 mix), +2.1%`, and placed in one click.
+- **Slots:** a set with a target length is built by slots: 30 from a 2-hour
+  target at a 4-minute average, or as many as you say, each with a purpose
+  and any number of candidate tracks, one of them chosen. The order counts
+  its filled, incomplete and empty slots, and a set can be built free-form
+  instead, a track at a time.
 - **Kept in the tab, and in files:** the tab keeps its sets through a reload and
   forgets them when it closes. *Export* writes `<name>.setcraft.json`, which
   imports again later, matched to the library by id, path, then artist, title

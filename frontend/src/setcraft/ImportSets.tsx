@@ -318,7 +318,13 @@ function ResolveRow({ set, u, library, showSet }: { set: SetcraftSet; u: Unresol
   const [search, setSearch] = useState("");
   const found = useMemo(() => (search.trim() ? queryLibrary(library.tracks, { text: search }).slice(0, 6) : []), [search, library]);
   const change = (edit: (s: SetcraftSet) => SetcraftSet) => updateSession((s) => updateSet(s, set.id, edit));
-  const where = [u.positions.length > 0 && `#${u.positions.join(", #")}`, u.inPool && "the pool"].filter(Boolean).join(" and ");
+  const where = [
+    u.positions.length > 0 && `#${u.positions.join(", #")}`,
+    u.candidateIn.length > 0 && `a candidate in #${u.candidateIn.join(", #")}`,
+    u.inPool && "the pool",
+  ]
+    .filter(Boolean)
+    .join(" and ");
   const use = (track: LibraryTrack) => change((s) => resolveRef(s, u.libraryId, track));
   return (
     <li className="resolve-row">

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { newSet, type Env, type LibraryTrack, type SetcraftSet, type Slot, type TrackRef } from "./model.ts";
 import { chosenRef } from "./sequence.ts";
-import { neighbours, place, suggest, validTarget, why, type Suggestion, type Target } from "./suggestions.ts";
+import { neighbours, offer, place, suggest, validTarget, why, type Suggestion, type Target } from "./suggestions.ts";
 import { DEFAULT_CHECKS, type CheckSettings } from "./transitions.ts";
 
 const settings = (change: Partial<CheckSettings> = {}): CheckSettings => ({ ...structuredClone(DEFAULT_CHECKS), ...change });
@@ -201,4 +201,40 @@ test("with the further moves switched on they are suggested too, named, and afte
       "8A → 11B (mood shifter), +0.0%",
     ],
   );
+});
+
+test("built by slots, a suggestion swapped in keeps the track it replaces as a candidate of its slot (SET7)", () => {
+  const near = LIBRARY.find((x) => x.id === "near")!;
+  const off = t("off", "3A", 120);
+  const set = { ...setOf([slot("1", BEFORE), slot("2", off), slot("3", AFTER)]), settings: { building: "slots" } };
+  const s = suggest(set, { at: "replace", index: 1 }, settings(), "library", LIBRARY).ranked.find((x) => x.ref.libraryId === "near")!;
+  const swapped = place(set, { at: "replace", index: 1 }, s, env);
+  assert.deepEqual(swapped.slots[1].candidates.map((c) => c.libraryId), ["off", "near"]);
+  assert.equal(swapped.slots[1].chosen, "near");
+  assert.deepEqual(swapped.pool, [], "nothing to the pool");
+  assert.equal(chosenRef(swapped.slots[1])!.copy.title, near.title);
+});
+
+test("a slot's candidate not chosen is marked as a candidate, apart from the order and the pool (SET7)", () => {
+  const near = LIBRARY.find((x) => x.id === "near")!;
+  const same = LIBRARY.find((x) => x.id === "same-key")!;
+  const set = setOf([slot("1", BEFORE), slot("2", AFTER), { id: "3", candidates: [refOf(near), refOf(same)] }]);
+  const marks = Object.fromEntries(suggest(set, { at: "gap", position: 1 }, settings(), "library", LIBRARY).ranked.map((x) => [x.ref.libraryId, x.inSet ?? null]));
+  assert.deepEqual(marks, { near: "candidate", "nearer-bpm": null, "same-key": "candidate" });
+});
+
+test("a suggestion offered to a slot joins its candidates unchosen, from the library or the pool (SET7)", () => {
+  const near = LIBRARY.find((x) => x.id === "near")!;
+  const base = setOf([slot("1", BEFORE), { id: "2", candidates: [] }, slot("3", AFTER)], [refOf(near, 121)]);
+  const set = { ...base, settings: { building: "slots" } };
+  const fromLibrary = suggest(set, { at: "slot", index: 1 }, settings(), "library", LIBRARY).ranked.find((x) => x.ref.libraryId === "near")!;
+  const offered = offer(set, { at: "slot", index: 1 }, fromLibrary);
+  assert.deepEqual(offered.slots[1].candidates.map((c) => c.libraryId), ["near"]);
+  assert.equal(offered.slots[1].chosen, undefined, "the choice stays the user's");
+  assert.equal(offered.pool.length, 1, "the library's copy leaves the pool alone");
+  const fromPool = suggest(set, { at: "slot", index: 1 }, settings(), "pool").ranked[0];
+  const moved = offer(set, { at: "slot", index: 1 }, fromPool);
+  assert.deepEqual(moved.pool, []);
+  assert.equal(moved.slots[1].candidates[0].playingBpm, 121);
+  assert.equal(offer(set, { at: "gap", position: 1 }, fromLibrary), set, "a gap has no slot");
 });

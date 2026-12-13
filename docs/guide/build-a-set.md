@@ -20,7 +20,10 @@ is missing, and take the set into Rekordbox.
    XML in **Load a library**, or pick a library selecta read from the list
    beside it and click **Open**.
 2. Click **New set**. Give it a **Name**, and a **Target length** such as
-   `2:00` if you like.
+   `2:00` if you like. A set with a target length is built by slots: under
+   **Order**, **Make 30 slots** makes one place for every 4 minutes, or type
+   your own average or a count. Prefer to add tracks one after another?
+   Choose **Build by: free-form**.
 3. In the set's **Library** section, search or filter by artist, title, BPM,
    length or key, tick the tracks you want, choose where in **add to**, the
    end of the order, a position in it, or the pool, and click **Add**.
@@ -40,6 +43,15 @@ is missing, and take the set into Rekordbox.
 4. Put the **Order** right: drag a track by its handle, or focus the handle
    and move it with ↑ ↓, Home and End, or type a position and press Enter.
    The **Pool** holds tracks you are keeping in mind but have not placed.
+   Built by slots, give each slot a **purpose**, such as `warm-up`, and
+   candidates: in the library, choose **add to: a slot's candidates** and
+   its number; on a pool track, type the slot's number in its **slot** box
+   and press Enter, or drag the track onto the slot. Choose one of a slot's
+   candidates with the round buttons under it, or the arrow keys. A slot
+   with candidates and none chosen is **incomplete**, and the **Order**
+   heading counts the filled, incomplete and empty slots. **+ slot** inserts
+   a slot before another, **empty** sends a slot's tracks to the pool, and
+   **✕** removes the slot, its tracks to the pool too.
 5. Read the **Flags** column, and fill in a track's playing BPM, playing
    length or a note where you need them.
 6. Read **Warnings**, under the pool: each pair of tracks whose keys or BPMs

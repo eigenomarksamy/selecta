@@ -1,10 +1,10 @@
 // A set's order and its pool (SET6): the tracks it plays, in order, and the
 // tracks it holds but has not placed.
 //
-// The order is the set's slots. Without slots (SET7), each track is a slot of
-// its own, one candidate and that one chosen: the free-form way to build a
-// set, and the only one so far. So every operation here works on slots, and
-// SET7 builds slots with several candidates, or none, on the same list.
+// The order is the set's slots. Built free-form, each track is a slot of its
+// own, one candidate and that one chosen. Built by slots (SET7, slots.ts), a
+// slot has a purpose and any number of candidates, or none, on the same list,
+// so every operation here works on slots either way.
 //
 // A track in a set keeps its copy of the library's values, which never
 // change, and may add the user's own: a note, a playing BPM and a playing

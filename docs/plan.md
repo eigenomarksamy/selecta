@@ -114,8 +114,9 @@ since [SET5](#set5), a set's order and pool since [SET6](#set6), and its
 exports as text, `.m3u8` and HTML since [SET12](#set12), which completed its
 first version on 2026-11-30 and gave it its sidebar entry, **Sets**. Its
 transition checks and a set's warnings exist since [SET9](#set9), and the
-library's *Mixes with* filter since [SET20](#set20), and suggestions by key
-and BPM for a place in a set since [SET14](#set14).
+library's *Mixes with* filter since [SET20](#set20), suggestions by key
+and BPM for a place in a set since [SET14](#set14), and building a set by
+slots with candidates since [SET7](#set7).
 [SET17](#set17) takes the developer's comments on moving around it.
 
 ## Rules every phase keeps
@@ -1962,7 +1963,7 @@ and archives of sets, and public share links are not planned at all.
   and in the export. No console error, and the CSP is unchanged ([log](#log)).
 
 <a id="set7"></a>
-### SET7 · Slots and candidates · m
+### SET7 · Slots and candidates · m · *done*
 
 - **Change:** building by slots, the default for a set with a target length.
   Slots come from the target length divided by an average playing length, or
@@ -1977,6 +1978,26 @@ and archives of sets, and public share links are not planned at all.
   by keyboard alone, and the empty and incomplete slots are counted. Tests
   cover generating slots and switching modes.
 - **Needs:** [SET6](#set6).
+- **Result:** `slots.ts`, and the order in `Sequence.tsx` built either way,
+  with *Build by* and *Make slots* above it. Choices the ticket left open:
+  the way a set is built is kept in its settings, and a set that has not
+  chosen is built by slots when it has a target length; the count is the
+  target over the average, rounded to the nearest whole and at least one,
+  and making slots only adds empty ones at the end; the average, 4:00 by
+  default, is the set's own setting, for SET8 to use; candidates are added
+  unchosen, since setcraft supports a choice and does not make it, so a
+  slot given candidates is incomplete until one is chosen; and nothing
+  placed is lost: removing or emptying a slot sends its tracks to the pool,
+  and free-form sends the unchosen candidates there too. Candidates come
+  from the library's selection bar (*a slot's candidates*), a pool row's
+  typed slot, a pool track dropped on a slot, and SET14's suggestions (*+
+  candidate*), and are chosen by radios under the slot's row. Built by
+  slots, SET14's *swap in* keeps the replaced track as a candidate. An
+  unchosen candidate is badged "a candidate", and one the library lacks is
+  listed to resolve. 189 tests in `npm test`, 14 of them new. Checked with
+  Chrome through `playwright-core` in both builds on the developer's XML,
+  the order's counts equal to `slotCounts` in Node after every step
+  ([log](#log)).
 
 <a id="set8"></a>
 ### SET8 · The set's estimated length · s
@@ -2987,6 +3008,13 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-12-13 · SET7** · Done: building a set by slots, the default with a
+  target length, 30 from 2:00 at 4:00, each with a purpose and candidates,
+  one chosen by mouse or keyboard alone, the filled, incomplete and empty
+  slots counted, and free-form after a question, checked in both builds
+  against the same counts in Node on the developer's XML. SET8 can start.
+  Its issue, [#47](https://github.com/eigenomarksamy/selecta/issues/47),
+  closes.
 - **2026-12-13 · SET14** · Done: suggestions by key and BPM for a place in
   a set, an empty slot, a gap or a track of a flagged transition, ranked by
   the move and then the BPM, from the library or the pool alone, every move

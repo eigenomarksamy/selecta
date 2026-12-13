@@ -18,7 +18,8 @@ import { trackFlags } from "./library.ts";
 import type { Library, SetcraftSet, TrackRef } from "./model.ts";
 import { Flag } from "./SetExport.tsx";
 import { chosenRef } from "./sequence.ts";
-import { place, suggest, validTarget, type Neighbour, type Source, type Suggestion, type Target } from "./suggestions.ts";
+import { building } from "./slots.ts";
+import { IN_SET_WORDS, offer, place, suggest, validTarget, type Neighbour, type Source, type Suggestion, type Target } from "./suggestions.ts";
 import { checkSettings } from "./transitions.ts";
 
 type Change = (edit: (set: SetcraftSet) => SetcraftSet) => void;
@@ -80,6 +81,9 @@ export function Suggestions({
     onTarget(place_.at === "gap" ? { at: "gap", position: place_.position + 1 } : AT_END(set));
   };
   const action = place_.at === "gap" ? "add here" : place_.at === "slot" ? "put in the slot" : "swap in";
+  // Built by slots, a slot's suggestion can also join its candidates unchosen (SET7).
+  const canOffer = place_.at !== "gap" && building(set) === "slots";
+  const candidate = (s: Suggestion) => change((x) => offer(x, place_, s));
   const list = result.ranked.slice(0, shown);
 
   return (
@@ -143,13 +147,23 @@ export function Suggestions({
                   {result.before && <td className="nowrap mix-cell">{s.from}</td>}
                   {result.after && <td className="nowrap mix-cell">{s.into}</td>}
                   <td>
-                    {s.inSet && <span className="badge in-set">in the {s.inSet}</span>}
+                    {s.inSet && <span className="badge in-set">{IN_SET_WORDS[s.inSet]}</span>}
                     <Flags reasons={trackFlags(s.ref.copy)} />
                   </td>
                   <td className="nowrap">
                     <button className="small" aria-label={`${action}: ${name(s.ref)}`} onClick={() => put(s)}>
                       {action}
                     </button>
+                    {canOffer && (
+                      <button
+                        className="ghost small"
+                        aria-label={`Add ${name(s.ref)} to the slot's candidates`}
+                        title="Add to the slot's candidates, unchosen"
+                        onClick={() => candidate(s)}
+                      >
+                        + candidate
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -213,7 +227,7 @@ function PlacePicker({ set, target, onTarget }: { set: SetcraftSet; target: Targ
       >
         <option value="end">the end of the order</option>
         <option value="position">a position in the order</option>
-        {target.at === "slot" && <option value="slot">the empty slot #{target.index + 1}</option>}
+        {target.at === "slot" && <option value="slot">slot #{target.index + 1}, nothing chosen</option>}
         {target.at === "replace" && (
           <option value="replace">
             alternatives to #{target.index + 1} {name(chosenRef(set.slots[target.index])!)}

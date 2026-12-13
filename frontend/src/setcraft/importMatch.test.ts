@@ -12,7 +12,7 @@ import {
   setFromLines,
   unresolved,
 } from "./importMatch.ts";
-import type { Env, Library, LibraryTrack } from "./model.ts";
+import { newSet, type Env, type Library, type LibraryTrack, type SetcraftSet } from "./model.ts";
 import { addToOrder } from "./sequence.ts";
 import { m3u8Export, textExport } from "./setExports.ts";
 
@@ -125,4 +125,14 @@ test("SET12's text and .m3u8 import back to the same tracks", () => {
   const back = setFromLines("x", readM3u8(m3u8.text), library, env);
   assert.deepEqual(back.set.slots.map((s) => s.chosen), ids, ".m3u8");
   assert.equal(back.matched.path, ids.length);
+});
+
+test("a slot's candidate the library lacks is listed as a candidate, and resolving it keeps it unchosen (SET7)", () => {
+  const ghost = { libraryId: "ghost", copy: { artist: "Moig", title: "Sexo en Paris" } };
+  const chosen = { libraryId: "101", copy: { artist: "A", title: "B" } };
+  let set: SetcraftSet = { ...newSet(env), slots: [{ id: "s1", candidates: [chosen, ghost], chosen: "101" }, { id: "s2", candidates: [ghost] }] };
+  const list = unresolved(set, xml);
+  assert.deepEqual(list.map((u) => [u.libraryId, u.positions, u.candidateIn, u.inPool]), [["ghost", [], [1, 2], false]]);
+  set = resolveRef(set, "ghost", tracks[3]);
+  assert.deepEqual(set.slots.map((s) => [s.candidates.map((c) => c.libraryId), s.chosen ?? null]), [[["101", "104"], "101"], [["104"], null]]);
 });

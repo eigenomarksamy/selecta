@@ -1610,3 +1610,57 @@ tr.drop-end td {
 .suggest-table td {
   vertical-align: middle;
 }
+
+/* --- building by slots (SET7) ---------------------------------------------- */
+
+.build-by,
+.make-slots {
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+}
+.build-by label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+.make-slots {
+  overflow-wrap: anywhere;
+}
+.slot-note {
+  min-width: 8rem;
+}
+/* An incomplete slot waits for a choice; an empty one is only a place, so it stays plain. */
+.sequence-table tr.slot-incomplete td,
+.sequence-table tr.slot-incomplete + .candidates-row td {
+  background: var(--accent-soft);
+}
+.sequence-table tr.has-candidates td {
+  border-bottom: none;
+}
+.candidates-row td {
+  padding-top: 0;
+}
+.candidates {
+  border: none;
+  margin: 0;
+  padding: 0 0 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.25rem;
+}
+.candidates legend {
+  padding: 0;
+  margin-bottom: 0.2rem;
+}
+.candidate {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.4rem;
+  overflow-wrap: anywhere;
+}
+.candidate label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}

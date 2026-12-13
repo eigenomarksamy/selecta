@@ -44,10 +44,11 @@ import {
 } from "./model.ts";
 import { fillFrom, readFromTags, type FillResult } from "./fill.ts";
 import { isLibraryReport, parseLibraryFile, readSelectaLibrary } from "./selectaLibrary.ts";
-import { addToOrder, addToPool, chosenRef } from "./sequence.ts";
+import { addToOrder, addToPool, chosenRef, refOf } from "./sequence.ts";
+import { addCandidates, building } from "./slots.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
 import { updateSession, useSession } from "./store.ts";
-import { whereInSet } from "./suggestions.ts";
+import { IN_SET_WORDS, whereInSet, type InSet } from "./suggestions.ts";
 
 const PAGE = 100;
 
@@ -372,7 +373,8 @@ export interface MixState {
 
 export const MIX_OFF: MixState = { on: false, apart: false };
 
-type Destination = "end" | "position" | "pool";
+/** Where the selection bar adds: the end of the order, a position in it, the pool, or a slot's candidates (SET7, by slots only). */
+type Destination = "end" | "position" | "pool" | "slot";
 
 interface Anchor {
   ref: TrackRef;
@@ -398,12 +400,19 @@ function resolveAnchor(mix: MixState, library: Library, set: SetcraftSet | undef
     return ref ? { ref, note: "in the pool" } : null;
   }
   if (!set) return null;
-  const dest: MixDestination = where === "position" ? { to: "position", position: Number(position) || 1 } : { to: where };
+  // A slot's candidates follow the track before that slot, as a position's do.
+  const at = Number(position) || 1;
+  const dest: MixDestination = where === "position" || where === "slot" ? { to: "position", position: at } : where === "pool" ? { to: "pool" } : { to: "end" };
   const found = defaultAnchor(set, dest);
   if (!found) return null;
   return {
     ref: found.ref,
-    note: where === "position" ? `the track before position ${Number(position) || 1}, #${found.position + 1}` : `the last track of the order, #${found.position + 1}`,
+    note:
+      where === "position"
+        ? `the track before position ${at}, #${found.position + 1}`
+        : where === "slot"
+          ? `the track before slot ${at}, #${found.position + 1}`
+          : `the last track of the order, #${found.position + 1}`,
   };
 }
 
@@ -443,7 +452,7 @@ export function LibraryTable({
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   // Where the selection bar adds, here so the filter can match the track before it (SET20).
   const [addTo, setAddTo] = useState(target?.id ?? preferred ?? "");
-  const [where, setWhere] = useState<Destination>("end");
+  const [chosenWhere, setWhere] = useState<Destination>("end");
   const [position, setPosition] = useState("1");
   const [ownMix, setOwnMix] = useState<MixState>(MIX_OFF);
   const mix = shared ?? ownMix;
@@ -452,6 +461,8 @@ export function LibraryTable({
   // The checks are those of the set being added to: this one, or the one the
   // bar has chosen on the library page, or SET9's defaults when there is none.
   const chosenSet = target ?? session.sets.find((s) => s.id === addTo) ?? session.sets[0];
+  // A slot's candidates only for a set built by slots: another set, or one switched to free-form, adds at the end.
+  const where: Destination = chosenWhere === "slot" && !(chosenSet && building(chosenSet) === "slots") ? "end" : chosenWhere;
   const checks = chosenSet ? checkSettings(chosenSet) : DEFAULT_CHECKS;
   const checksKey = JSON.stringify(checks);
   const anchor = useMemo(() => resolveAnchor(mix, library, target, where, position), [mix, library, target, where, position]);
@@ -775,7 +786,7 @@ function TrackRow({
 }: {
   track: LibraryTrack;
   checked: boolean;
-  inSet?: "order" | "pool";
+  inSet?: InSet;
   onToggle: () => void;
   /** With SET20's filter on, why the track passed, or what it lacks when the left-out tracks are shown. */
   mix?: string;
@@ -797,7 +808,7 @@ function TrackRow({
       {mix !== undefined && <td className="nowrap mix-cell">{mix}</td>}
       <td className="num">{clock(t.seconds)}</td>
       <td>
-        {inSet && <span className="badge in-set">in the {inSet}</span>}
+        {inSet && <span className="badge in-set">{IN_SET_WORDS[inSet]}</span>}
         <FilledBadge track={t} />
         <Flags reasons={trackFlags(t)} />
       </td>
@@ -878,7 +889,10 @@ function SelectionBar({
   const byId = new Map(library.tracks.map((t) => [t.id, t]));
   const tracks = [...selected].map((id) => byId.get(id)).filter((t): t is LibraryTrack => t !== undefined);
   const at = Number(position);
-  const positionOk = where !== "position" || (Number.isInteger(at) && at >= 1);
+  const chosen = session.sets.find((s) => s.id === setId);
+  const bySlots = !!chosen && building(chosen) === "slots";
+  const positionOk =
+    where === "position" ? Number.isInteger(at) && at >= 1 : where === "slot" ? Number.isInteger(at) && at >= 1 && at <= (chosen?.slots.length ?? 0) : true;
   return (
     <div className="toolbar selection-bar">
       <strong>{plural(selected.size, "track")} selected</strong>
@@ -906,14 +920,16 @@ function SelectionBar({
               <option value="end">the end of the order</option>
               <option value="position">a position in the order</option>
               <option value="pool">the pool</option>
+              {bySlots && <option value="slot">a slot's candidates</option>}
             </select>
           </label>
-          {where === "position" && (
+          {(where === "position" || where === "slot") && (
             <input
               className="position-input"
               type="number"
               min={1}
-              aria-label="Position in the order"
+              max={where === "slot" ? chosen?.slots.length : undefined}
+              aria-label={where === "slot" ? "Slot number" : "Position in the order"}
               value={position}
               onChange={(e) => setPosition(e.target.value)}
             />
@@ -925,7 +941,11 @@ function SelectionBar({
               const set = session.sets.find((s) => s.id === setId)!;
               updateSession((s) =>
                 updateSet(s, setId, (x) =>
-                  where === "pool" ? addToPool(x, tracks) : addToOrder(x, tracks, where === "position" ? at - 1 : undefined),
+                  where === "pool"
+                    ? addToPool(x, tracks)
+                    : where === "slot"
+                      ? addCandidates(x, at - 1, tracks.map(refOf))
+                      : addToOrder(x, tracks, where === "position" ? at - 1 : undefined),
                 ),
               );
               const place =
@@ -933,7 +953,9 @@ function SelectionBar({
                   ? "the pool of"
                   : where === "position"
                     ? `position ${Math.min(at, set.slots.length + 1)} of the order of`
-                    : "the end of the order of";
+                    : where === "slot"
+                      ? `the candidates of slot ${at} of`
+                      : "the end of the order of";
               setAdded(`Added ${plural(tracks.length, "track")} to ${place} “${displayName(set)}”.`);
               onDone();
             }}

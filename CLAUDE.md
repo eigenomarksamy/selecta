@@ -1337,10 +1337,10 @@ added the entry.
   path (one kind of slash, and no case on a drive path), and one the new
   library lacks stays, shown from its copy and flagged "not in the library".
   A copy is never refreshed from the new library.
-- **A set's order is its slots** (SET6, `sequence.ts`, `Sequence.tsx`): without
-  slots (SET7), each track is a slot of its own, its one candidate chosen,
-  which is the free-form way to build a set and the only one so far, so SET7
-  builds on the same list. The pool holds tracks not yet placed. The library
+- **A set's order is its slots** (SET6, `sequence.ts`, `Sequence.tsx`): built
+  free-form, each track is a slot of its own, its one candidate chosen; built
+  by slots (SET7, below), the same list holds slots with a purpose and any
+  number of candidates, or none. The pool holds tracks not yet placed. The library
   adds its selection, in the order it was selected, to the end of the order,
   before a position or to the pool (from a set's own *Library* section, below,
   or from `#/sets/library`, where the set is chosen); a pool track goes into the order the same
@@ -1477,6 +1477,29 @@ added the entry.
   included, and on the set's page, so it survives a reload and a library
   loaded later. Resolving swaps the track in every place the set holds it,
   keeping the user's note and playing values.
+- **A set is built by slots or free-form** (SET7, `slots.ts`, the order in
+  `Sequence.tsx`). `settings.building` says which, and a set that has not
+  chosen is built by slots when it has a target length. **Every free-form
+  track is already a filled slot**, so switching to slots changes only the
+  setting; switching to free-form keeps each chosen track in its place,
+  drops the slots with none and sends every unchosen candidate to the pool,
+  after a question that says how many (`freeFormCost`). **Slots are made at
+  the end, up to a count**, the target over `settings.averageSeconds` (4:00
+  by default, which SET8's estimate is to use), rounded, at least one, or a
+  count typed; making never removes a slot. A slot's note is its purpose.
+  **Candidates are added unchosen** (from the selection bar's *a slot's
+  candidates*, a pool row's *a candidate of slot*, a pool track dropped on
+  a slot, or SET14's *+ candidate*), since choosing is the user's; one is
+  chosen, or none, by the radios under its row, which the arrow keys move.
+  A slot is filled, incomplete (candidates, none chosen) or empty, and the
+  order's heading counts each. **Nothing placed is lost**: removing or
+  emptying a slot, or a candidate's *to pool*, sends tracks to the pool, and
+  dragging an order row to the pool moves only its chosen track. Built by
+  slots, SET14's *swap in* keeps the replaced track as an unchosen candidate.
+  An unchosen candidate is badged "a candidate" in the library and the
+  suggestions, and one the library lacks is listed to resolve as "a
+  candidate in #n". Only chosen tracks are in pairs, repeats and exports, as
+  before.
 - **A set is built without leaving it** (SET17): its page has a *Library*
   section, `LibraryPage.tsx`'s `LibraryTable` with a `target`, so the
   selection bar adds to that set alone and has no set to choose, the stats are
@@ -1511,6 +1534,24 @@ added the entry.
     the page: the browser build's CSP refuses a `data:` image there, and the
     file is outside it. *Copy as HTML* writes `text/html` with the text export
     as its `text/plain`.
+
+**Verified** (SET7, 2026-12-13) with Chrome through `playwright-core`, in
+`selecta web` and in the browser build under `wrangler dev`, with the
+developer's collection XML as the library: a new set given a 2:00 target is
+built by slots and makes 30 at 4:00; three library tracks into slot 2's
+candidates by the selection bar, one chosen with the arrow keys alone; a
+purpose typed; a pool track made a candidate of slot 5 by its typed field
+and Enter, another dragged onto slot 7; slot 2 emptied, a slot inserted by
+keyboard and one removed, a slot moved up by its handle, the focus staying
+on it; a suggestion added to an empty slot as an unchosen candidate; a
+reload keeping every slot; free-form after its question (29 slots dropped,
+one with a purpose, 2 candidates to the pool), the set then equal to
+`setBuilding` run in Node on the same session; and back to slots without a
+question. After every step the order's counts equal `slotCounts` in Node on
+the session the tab saved. A phone's width in light and dark without
+sideways scrolling. No console error. 189 tests in `npm test`. A drag in
+Playwright needs both ends on screen: a focused field below can scroll the
+order out of the page's own scroll area.
 
 **Verified** (SET14, 2026-12-13) with Chrome through `playwright-core`, in
 `selecta web` and in the browser build under `wrangler dev`, with the

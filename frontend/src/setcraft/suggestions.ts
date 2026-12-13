@@ -21,6 +21,7 @@
 // track being replaced; any other track already in the set is suggested and
 // marked.
 import { refOf, replaceChosen, chooseInSlot, chosenRef, poolToOrder, slotOf } from "./sequence.ts";
+import { addCandidates, building, poolToSlot } from "./slots.ts";
 import { applies, judge, type Unjudged } from "./mixes.ts";
 import { defaultEnv, type Env, type LibraryTrack, type SetcraftSet, type TrackRef } from "./model.ts";
 import { checkPair, type CheckSettings } from "./transitions.ts";
@@ -53,8 +54,8 @@ export interface Suggestion {
   into?: string;
   /** The worse move, the better move, the larger BPM change, the smaller: lower is closer. */
   rank: [number, number, number, number];
-  /** Where the set already holds it, the order winning over the pool. */
-  inSet?: "order" | "pool";
+  /** Where the set already holds it: the order, then a slot's candidates (SET7), then the pool. */
+  inSet?: InSet;
 }
 
 export interface Suggestions {
@@ -90,10 +91,17 @@ export function neighbours(set: SetcraftSet, target: Target, settings: CheckSett
   return out;
 }
 
-/** Where each track is in the set: "order" or "pool", the order winning when it is in both. */
-export function whereInSet(set: SetcraftSet): Map<string, "order" | "pool"> {
-  const where = new Map<string, "order" | "pool">();
+/** Where a track is in a set: chosen in the order, a candidate of a slot but not chosen (SET7), or in the pool. */
+export type InSet = "order" | "candidate" | "pool";
+
+/** The badge that says so. */
+export const IN_SET_WORDS: Record<InSet, string> = { order: "in the order", candidate: "a candidate", pool: "in the pool" };
+
+/** Where each track is in the set, the order winning over a candidate, and a candidate over the pool. */
+export function whereInSet(set: SetcraftSet): Map<string, InSet> {
+  const where = new Map<string, InSet>();
   for (const ref of set.pool) where.set(ref.libraryId, "pool");
+  for (const slot of set.slots) for (const c of slot.candidates) where.set(c.libraryId, "candidate");
   for (const slot of set.slots) {
     const ref = chosenRef(slot);
     if (ref) where.set(ref.libraryId, "order");
@@ -156,7 +164,8 @@ export function suggest(
     if (c.poolIndex !== undefined) s.poolIndex = c.poolIndex;
     if (from && "fit" in from) s.from = from.fit.why;
     if (into && "fit" in into) s.into = into.fit.why;
-    const inSet = source === "pool" ? (where.get(c.ref.libraryId) === "order" ? "order" : undefined) : where.get(c.ref.libraryId);
+    const at = where.get(c.ref.libraryId);
+    const inSet = source === "pool" && at === "pool" ? undefined : at;
     if (inSet) s.inSet = inSet;
     found.push(s);
   });
@@ -171,10 +180,24 @@ export function why(s: Suggestion): string {
 }
 
 /**
+ * A suggestion added to a slot's candidates without being chosen (SET7), for
+ * a slot or a track's alternatives: the choice stays the user's. A track from
+ * the pool leaves it. A gap has no slot, so nothing changes.
+ */
+export function offer(set: SetcraftSet, target: Target, s: Suggestion): SetcraftSet {
+  if (!validTarget(set, target) || target.at === "gap") return set;
+  const fromPool = s.poolIndex !== undefined && set.pool[s.poolIndex] === s.ref;
+  if (fromPool) return poolToSlot(set, s.poolIndex!, target.index);
+  return addCandidates(set, target.index, [s.track ? refOf(s.track) : s.ref]);
+}
+
+/**
  * A suggestion put in its place: into the gap, chosen in the empty slot, or
- * in place of the track it is an alternative to, which goes to the pool. A
- * track from the pool leaves it, keeping its note and playing values; one
- * from the library comes with a fresh copy, as an addition does.
+ * in place of the track it is an alternative to. Built free-form, that track
+ * goes to the pool; built by slots (SET7), it stays in its slot as a
+ * candidate, unchosen. A track from the pool leaves it, keeping its note and
+ * playing values; one from the library comes with a fresh copy, as an
+ * addition does.
  */
 export function place(set: SetcraftSet, target: Target, s: Suggestion, env: Env = defaultEnv): SetcraftSet {
   if (!validTarget(set, target)) return set;
@@ -187,5 +210,6 @@ export function place(set: SetcraftSet, target: Target, s: Suggestion, env: Env 
     return { ...set, slots };
   }
   const rest = fromPool ? { ...set, pool: set.pool.filter((_, i) => i !== s.poolIndex) } : set;
-  return target.at === "slot" ? chooseInSlot(rest, target.index, ref) : replaceChosen(rest, target.index, ref);
+  if (target.at === "slot") return chooseInSlot(rest, target.index, ref);
+  return building(set) === "slots" ? chooseInSlot(rest, target.index, ref) : replaceChosen(rest, target.index, ref);
 }
