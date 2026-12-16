@@ -23,15 +23,22 @@ because a POSIX run writes its separators differently.
 
 **A changed input is not a regression.** The baseline also records the inputs
 it was taken on: the clone's file count and size, and the fixtures' hashes. A
-run on different inputs says so before it compares anything.
+run on different inputs says so before it compares anything. The frozen
+`master.db` names files in the live music folder, which can change under it, so
+the baseline also records how many files it names, how many of them are gone,
+and a hash of the gone ones' paths: a moved file changes `rekordbox`'s
+fingerprint report without selecta changing.
 
     python harness/regress.py                      the quick tier
-    python harness/regress.py slow                 the slow tier
+    python harness/regress.py slow                 the slow tier, ~15 min
+    python harness/regress.py full                 the full tier, `quality` on the whole clone, ~1 h
+    python harness/regress.py browser              the browser tier: the browser build against native
     python harness/regress.py quick --update       record this run as the baseline
     python harness/regress.py --only analyze       only the checks whose name holds "analyze"
     python harness/regress.py self-playlist        build the self-playlist fixture once
     python harness/regress.py synthetic-playlist   build the synthetic playlist fixture once
     python harness/regress.py freeze-master-db     copy the local master.db into the fixtures
+    python harness/regress.py writer-set           build the writer fixtures' twelve tracks once
 
 **Two playlists, because they catch different things.** The self-playlist is
 every tagged file's own title, artist and length, so any change that moves a
@@ -41,6 +48,14 @@ out. The synthetic playlist spells them differently, as Spotify would, and
 says in its `expected` column what each row must come out as: taking
 "extended" out of the neutral version words passes the self-playlist and
 fails the synthetic one.
+
+**The browser tier compares two runs, not a run and a baseline.** It runs
+`catalog` and `analyze` natively and through the browser build's real form, in
+headless Edge or Chrome against `wrangler dev` (`harness/browser/driver.mjs`),
+and compares their reports once the tab's `/music/<folder>/...` and the clone's
+own root are both written `<clone>/...`. It needs `dist/` built from the tree
+(`python build_browser.py`) and the driver's one package (`npm ci --prefix
+harness/browser`), and records nothing: native is the baseline's business.
 
 Exit codes: 0 when every check passes, 1 when one differs from its baseline,
 2 when the harness cannot run (no clone, a missing fixture, bad arguments).
@@ -73,14 +88,17 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 BASELINE = HERE / "baseline.json"
 LOCAL_CONFIG = HERE / "local.json"
-#: Where each run writes, replaced by the next one. `out/` is git-ignored and
-#: is selecta's place for reports, so a failed run's files stay there to diff.
+#: Where each run writes, one folder per tier, replaced by the tier's next run.
+#: `out/` is git-ignored and is selecta's place for reports, so a failed run's
+#: files stay there to diff, and an hour's full run survives a quick one.
 RUN_ROOT = REPO / "out" / "harness"
 
 CLONE_ENV = "SELECTA_REFERENCE_CLONE"
 FIXTURES_ENV = "SELECTA_HARNESS_FIXTURES"
 
 SELF_PLAYLIST = "playlists/self-playlist.csv"
+#: The writer fixtures' twelve tracks (plan, H5d), listed by their pairs.
+WRITER_SET_PAIRS = "writer-set/pairs.json"
 SYNTHETIC_PLAYLIST = "playlists/synthetic-playlist.csv"
 MASTER_DB = "master.db"
 
@@ -88,6 +106,8 @@ MASTER_DB = "master.db"
 #: threshold in `quality/compare.py` changes a flag, few enough for the quick
 #: tier: the first files of the clone, in its walk order.
 QUALITY_SAMPLE = 40
+#: The slow tier's larger sample, the plan's 100-track run.
+QUALITY_SLOW_SAMPLE = 100
 
 #: What `playlist-diff` can answer for a track, and so what the synthetic
 #: playlist's `expected` column may hold.
@@ -168,7 +188,53 @@ def describe_inputs(inputs: Inputs) -> dict:
         path = inputs.fixture(relative)
         if path is not None:
             described[key] = {"sha256": sha256(path)}
+    master_db = inputs.fixture(MASTER_DB)
+    if master_db is not None:
+        described["master_db"].update(describe_master_db_files(master_db))
+    pairs = inputs.fixture(WRITER_SET_PAIRS)
+    if pairs is not None:
+        described["writer_set"] = describe_writer_set(pairs)
     return described
+
+
+def describe_writer_set(listing: Path) -> dict:
+    """The writer set's size and one hash over its files, by their paths inside it."""
+    folder = listing.parent
+    digest = hashlib.sha256()
+    files = 0
+    for pair in json.loads(listing.read_text(encoding="utf-8"))["pairs"]:
+        for relative in pair:
+            path = folder / relative
+            files += 1
+            digest.update(f"{relative}\0{sha256(path) if path.is_file() else 'absent'}\n"
+                          .encode("utf-8", "surrogatepass"))
+    return {"files": files, "sha256": digest.hexdigest()}
+
+
+def describe_master_db_files(master_db: Path) -> dict:
+    """How many files the frozen master.db names, how many are gone, and a hash of the gone ones.
+
+    The database is frozen, the folder it names is not. Only the hash of the
+    gone paths is recorded, so no path on this machine reaches the tracked
+    baseline. Without pyrekordbox the counts are left out, and a run then
+    says the inputs differ.
+    """
+    sys.path.insert(0, str(REPO / "src"))
+    try:
+        # pyrekordbox warns that a copy has no masterPlaylists6.xml beside it,
+        # which a frozen copy never has and these counts do not need. Its
+        # import sets its logger's level, so this comes after it, as in
+        # `selecta.browser`.
+        import logging
+        import pyrekordbox  # noqa: F401
+        logging.getLogger("pyrekordbox").setLevel(logging.ERROR)
+        from selecta.core.rekordbox_db import load_files
+        paths = sorted({f.file_path for f in load_files(str(master_db))})
+    except Exception as exc:  # pyrekordbox missing or the database unreadable
+        return {"files_error": f"{type(exc).__name__}: {exc}"}
+    absent = [path for path in paths if not os.path.isfile(path)]
+    digest = hashlib.sha256("\n".join(absent).encode("utf-8", "surrogatepass")).hexdigest()
+    return {"files": len(paths), "files_absent": len(absent), "absent_sha256": digest}
 
 
 # --- reading what a command wrote --------------------------------------------
@@ -321,6 +387,24 @@ def _duplicates_counts(inputs: Inputs, run: Run) -> dict:
     return _stdout_counts(run, _DUPLICATE_COUNTS)
 
 
+_FINGERPRINT_COUNTS = {
+    **_DUPLICATE_COUNTS,
+    "read": r"read (\d+) track\(s\) from",
+    "unfingerprintable": r"(\d+) of \d+ track\(s\) could not be fingerprinted",
+}
+
+
+def _fingerprint_counts(report: str) -> Callable[[Inputs, Run], dict]:
+    """A fingerprint run's counts, with its groups by size: the baseline's "148 pairs, 10 triples"."""
+    def counts(inputs: Inputs, run: Run) -> dict:
+        found = _stdout_counts(run, _FINGERPRINT_COUNTS)
+        found.setdefault("unfingerprintable", 0)
+        sizes = Counter(Counter(row["group_id"] for row in read_rows(run.out / report)).values())
+        found["group_sizes"] = {str(size): n for size, n in sorted(sizes.items())}
+        return found
+    return counts
+
+
 def _usb_export_pdb(inputs: Inputs) -> str:
     """The clone's own export, named so `rekordbox` reads it rather than the local library.
 
@@ -396,6 +480,15 @@ def _quality_counts(inputs: Inputs, run: Run) -> dict:
         "flagged": sum(1 for row in rows if row["issues"].strip()),
         **{f"flag {kind}": n for kind, n in sorted(kinds.items())},
     }
+
+
+def _quality_matched_counts(inputs: Inputs, run: Run) -> dict:
+    """`_quality_counts`, with how many files the frozen master.db matched, and how."""
+    rows = read_rows(run.out / "quality" / f"quality_{inputs.folder}.csv")
+    matched = Counter(row["rb_match"] for row in rows if row["rb_match"])
+    return {**_quality_counts(inputs, run),
+            "rekordbox_matched": sum(matched.values()),
+            **{f"rekordbox by {how}": n for how, n in sorted(matched.items())}}
 
 
 def _fixture_arg(inputs: Inputs, relative: str) -> str:
@@ -475,18 +568,66 @@ CHECKS = [
         lambda i: {"report": f"quality/quality_{i.folder}.csv"},
         _quality_counts, needs=(MASTER_DB,),
     ),
-    # The slow tier. H5b adds `duplicates` and the 100-track `quality` run.
+    # The slow tier, ~15 minutes. Each fingerprint run borrows fpcalc for the
+    # run when none is installed, which is a download each time.
+    Check(
+        "duplicates", "slow",
+        # The whole clone fingerprinted: ~11 minutes, the bulk of the tier.
+        lambda i: ["duplicates", str(i.clone)],
+        lambda i: {"duplicates.csv": "duplicates/duplicates.csv",
+                   "duplicates.json": "duplicates/duplicates.json"},
+        _fingerprint_counts("duplicates/duplicates.csv"),
+    ),
     Check(
         "rekordbox fingerprint duplicates", "slow",
-        # Fingerprints the candidates with fpcalc, borrowed for the run when
-        # none is installed, which is a download each time.
+        # The frozen master.db names files in the live music folder, not the
+        # clone: the inputs record which of them are gone.
         lambda i: ["rekordbox", "--db-path", _fixture_arg(i, MASTER_DB)],
         lambda i: _DUPLICATE_REPORTS,
-        _duplicates_counts, needs=(MASTER_DB,),
+        _fingerprint_counts("rekordbox/duplicates.csv"), needs=(MASTER_DB,),
+    ),
+    Check(
+        "rekordbox fingerprint duplicates on the USB", "slow",
+        # The same report from the clone's own export.pdb, whose files are the
+        # clone's and never move, so the fingerprint path keeps a full-sized
+        # baseline whatever happens to the music folder (decided 2026-12-16).
+        lambda i: ["rekordbox", "--usb-path", str(i.clone), "--db-path", _usb_export_pdb(i)],
+        lambda i: _DUPLICATE_REPORTS,
+        _fingerprint_counts("rekordbox/duplicates.csv"),
+    ),
+    Check(
+        f"quality --limit {QUALITY_SLOW_SAMPLE}", "slow",
+        lambda i: ["quality", str(i.clone), "--limit", str(QUALITY_SLOW_SAMPLE),
+                   "--db-path", _fixture_arg(i, MASTER_DB)],
+        lambda i: {"report": f"quality/quality_{i.folder}.csv"},
+        _quality_matched_counts, needs=(MASTER_DB,),
+    ),
+    # The full tier: `quality` on every file of the clone, ~55 minutes warm.
+    Check(
+        "quality", "full",
+        lambda i: ["quality", str(i.clone), "--db-path", _fixture_arg(i, MASTER_DB)],
+        lambda i: {"report": f"quality/quality_{i.folder}.csv"},
+        _quality_matched_counts, needs=(MASTER_DB,),
     ),
 ]
 
-TIERS = ("quick", "slow")
+TIERS = ("quick", "slow", "full")
+
+
+@dataclass
+class BrowserCheck:
+    """A command run natively and in the browser build, whose reports must agree."""
+    name: str
+    #: The native check whose command line and reports this one shares.
+    native: str
+    #: The command's form in the page.
+    command: str
+
+
+BROWSER_CHECKS = [
+    BrowserCheck("catalog in the browser", "catalog", "catalog"),
+    BrowserCheck("analyze in the browser", "analyze", "analyze"),
+]
 
 
 # --- running and comparing ---------------------------------------------------
@@ -602,6 +743,8 @@ def write_baseline(baseline: dict) -> None:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
+    if args.tier == "browser":
+        return cmd_browser(args)
     inputs = load_inputs()
     baseline = load_baseline()
     checks = [c for c in CHECKS if c.tier == args.tier
@@ -617,15 +760,16 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f"  {line}")
         print("so any difference below may be the inputs', not selecta's.\n")
 
-    if RUN_ROOT.exists():
-        shutil.rmtree(RUN_ROOT)
-    RUN_ROOT.mkdir(parents=True)
-    print(f"{args.tier} tier, {len(checks)} check(s), on {inputs.clone}; reports in {RUN_ROOT}")
+    run_root = RUN_ROOT / args.tier
+    if run_root.exists():
+        shutil.rmtree(run_root)
+    run_root.mkdir(parents=True)
+    print(f"{args.tier} tier, {len(checks)} check(s), on {inputs.clone}; reports in {run_root}")
 
     results = []
     for check in checks:
         print(f"\n{check.name} ...", flush=True)
-        result = measure(check, inputs, RUN_ROOT)
+        result = measure(check, inputs, run_root)
         results.append(result)
         if result.skipped:
             print(f"  SKIP  {result.skipped}")
@@ -674,6 +818,217 @@ def cmd_run(args: argparse.Namespace) -> int:
     if required_skips:
         print("a skipped check is missing a fixture it needs; the tier did not run in full")
     return 1 if failed or required_skips else 0
+
+
+# --- the browser tier ----------------------------------------------------------
+
+DRIVER = HERE / "browser" / "driver.mjs"
+DIST = REPO / "dist"
+#: What the browser build is made from: a file here newer than `dist/` means
+#: the build would test something other than the tree.
+BUILD_SOURCES = ("src/selecta", "frontend/src", "frontend/index.html", "wasm/prebuilt",
+                 "build_browser.py")
+
+
+def stale_build() -> Optional[str]:
+    """The first source newer than the built page, or None when `dist/` is current.
+
+    Tracked files only, as git lists them: `selecta web`'s built page under
+    `src/selecta/web/static/` is not the browser build's source.
+    """
+    built = DIST / "index.html"
+    if not built.is_file():
+        return "dist/ has no index.html"
+    when = built.stat().st_mtime
+    listed = subprocess.run(["git", "ls-files", "-z", "--", *BUILD_SOURCES], cwd=str(REPO),
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if listed.returncode != 0:
+        return None  # not a git checkout: nothing to go by
+    for name in listed.stdout.decode("utf-8").split("\0"):
+        f = REPO / name
+        if name and f.is_file() and f.stat().st_mtime > when:
+            return f"{name} is newer than dist/"
+    return None
+
+
+def which(name: str) -> str:
+    found = shutil.which(name)
+    if not found:
+        raise HarnessError(f"no {name} on PATH")
+    return found
+
+
+class WranglerDev:
+    """`npx wrangler dev` serving `dist/` with its `_headers`, for as long as the tier runs."""
+
+    def __init__(self, port: int, log: Path):
+        self.port = port
+        self.url = f"http://127.0.0.1:{port}"
+        self.log = log
+        self.proc: Optional[subprocess.Popen] = None
+
+    def __enter__(self) -> "WranglerDev":
+        import urllib.error
+        import urllib.request
+        self.log.parent.mkdir(parents=True, exist_ok=True)
+        out = open(self.log, "wb")
+        argv = [which("npx"), "wrangler", "dev", "--ip", "127.0.0.1", "--port", str(self.port)]
+        # Its own process group, so the workerd it starts ends with it.
+        extra = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
+                 else {"start_new_session": True})
+        self.proc = subprocess.Popen(argv, cwd=str(REPO), stdout=out, stderr=subprocess.STDOUT,
+                                     stdin=subprocess.DEVNULL, **extra)
+        deadline = time.monotonic() + 120
+        while time.monotonic() < deadline:
+            if self.proc.poll() is not None:
+                raise HarnessError(f"wrangler dev exited with {self.proc.returncode}; see {self.log}")
+            try:
+                with urllib.request.urlopen(self.url + "/", timeout=2) as reply:
+                    if reply.status == 200:
+                        return self
+            except (urllib.error.URLError, OSError):
+                pass
+            time.sleep(1)
+        self.__exit__(None, None, None)
+        raise HarnessError(f"wrangler dev did not answer at {self.url} within 2 minutes; see {self.log}")
+
+    def __exit__(self, *_) -> None:
+        if self.proc is None or self.proc.poll() is not None:
+            return
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            import signal
+            os.killpg(self.proc.pid, signal.SIGTERM)
+        try:
+            self.proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+
+
+def canonical_report(path: Path, native_roots: list, browser_root: str):
+    """A report in a form both runs share: every path under the clone written `<clone>/...`.
+
+    A path is a whole cell, line or JSON string in every report the tier
+    compares, so each one is mapped where it stands: the clone's root in any
+    of its spellings, or the tab's `/music/<folder>`, then `/` throughout the
+    rest. Line endings go too, as `analysis.json` is written in Windows text
+    mode natively and not in the tab.
+    """
+    def mapped(value: str) -> str:
+        for root in native_roots:
+            head = value[:len(root)]
+            if head.casefold() == root.casefold() and value[len(root):len(root) + 1] in ("", "\\", "/"):
+                return "<clone>" + value[len(root):].replace("\\", "/")
+        if value == browser_root or value.startswith(browser_root + "/"):
+            return "<clone>" + value[len(browser_root):]
+        return value
+
+    def walk(value):
+        if isinstance(value, str):
+            return mapped(value)
+        if isinstance(value, list):
+            return [walk(v) for v in value]
+        if isinstance(value, dict):
+            return {k: walk(v) for k, v in value.items()}
+        return value
+
+    text = path.read_bytes().decode("utf-8-sig", errors="surrogateescape")
+    suffix = path.suffix.lower()
+    if suffix == ".csv":
+        return [[mapped(cell) for cell in row] for row in csv.reader(io.StringIO(text, newline=""))]
+    if suffix == ".json":
+        return walk(json.loads(text))
+    return [mapped(line) for line in text.splitlines()]
+
+
+def first_difference(native, browser) -> str:
+    if isinstance(native, list) and isinstance(browser, list):
+        for index, (a, b) in enumerate(zip(native, browser)):
+            if a != b:
+                return f"item {index + 1}: native {str(a)[:160]!r}, browser {str(b)[:160]!r}"
+        return f"native has {len(native)} items, browser {len(browser)}"
+    return "the two differ"
+
+
+def cmd_browser(args: argparse.Namespace) -> int:
+    if args.update:
+        raise HarnessError("the browser tier records nothing: it compares the browser build with "
+                           "a native run of the same tree")
+    inputs = load_inputs()
+    node = which("node")
+    if not (HERE / "browser" / "node_modules" / "puppeteer-core").is_dir():
+        raise HarnessError("the driver's package is not installed: npm ci --prefix harness/browser")
+    stale = stale_build()
+    if stale:
+        raise HarnessError(f"the browser build is not the tree's ({stale}): "
+                           f"python build_browser.py --no-install")
+    checks = [c for c in BROWSER_CHECKS if not args.only or any(o in c.name for o in args.only)]
+    if not checks:
+        raise HarnessError(f"no check in the browser tier matches {args.only}")
+    natives = {c.name: c for c in CHECKS}
+
+    run_root = RUN_ROOT / "browser"
+    if run_root.exists():
+        shutil.rmtree(run_root)
+    run_root.mkdir(parents=True)
+    print(f"browser tier, {len(checks)} check(s), on {inputs.clone}; reports in {run_root}")
+
+    native_roots = sorted({str(inputs.clone), str(inputs.clone.resolve())}, key=len, reverse=True)
+    browser_root = f"/music/{inputs.folder}"
+    failed = 0
+    with WranglerDev(args.port, run_root / "wrangler.txt") as server:
+        print(f"wrangler dev at {server.url}")
+        for check in checks:
+            native_check = natives[check.native]
+            print(f"\n{check.name} ...", flush=True)
+            native = run_check(native_check, inputs, run_root / "native")
+            browser_out = run_root / "browser" / re.sub(r"[^\w-]+", "_", check.command)
+            start = time.monotonic()
+            proc = subprocess.run([node, str(DRIVER), "--url", server.url, "--folder", str(inputs.clone),
+                                   "--command", check.command, "--out", str(browser_out)],
+                                  cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  stdin=subprocess.DEVNULL)
+            seconds = time.monotonic() - start
+            browser_out.mkdir(parents=True, exist_ok=True)
+            (browser_out / "driver.txt").write_bytes(proc.stdout)
+            job = {}
+            if (browser_out / "job.json").is_file():
+                job = json.loads((browser_out / "job.json").read_text(encoding="utf-8"))
+
+            problems = []
+            if native.exit_code != native_check.expected_exit:
+                problems.append(f"native exit code {native.exit_code}; see {native.out / 'stdout.txt'}")
+            if proc.returncode == 2 or not job.get("status"):
+                problems.append(f"the driver could not run it; see {browser_out / 'driver.txt'}")
+            else:
+                if job.get("exit_code") != native.exit_code:
+                    problems.append(f"browser exit code {job.get('exit_code')} ({job.get('status')}), "
+                                    f"native {native.exit_code}")
+                for error in job.get("console_errors", []):
+                    problems.append(f"console error: {error[:200]}")
+                for role, relative in native_check.reports(inputs).items():
+                    ours, theirs = native.out / relative, browser_out / relative
+                    if not theirs.is_file():
+                        problems.append(f"{role}: the browser run wrote no {relative}")
+                        continue
+                    a = canonical_report(ours, native_roots, browser_root)
+                    b = canonical_report(theirs, native_roots, browser_root)
+                    if a != b:
+                        problems.append(f"{role}: differs from native, {first_difference(a, b)}")
+            timing = (f"native {native.seconds:.1f} s, browser {job.get('run_s', '?')} s run, "
+                      f"{job.get('pick_s', '?')} s pick, {job.get('boot_s', '?')} s boot "
+                      f"({seconds:.1f} s in all)")
+            print(f"  {'FAIL' if problems else 'pass'}  {timing}")
+            if job.get("picked"):
+                print(f"        {job['picked']}")
+            for problem in problems:
+                print(f"        {problem}")
+            failed += bool(problems)
+
+    print(f"\n{len(checks) - failed} passed, {failed} failed")
+    return 1 if failed else 0
 
 
 # --- fixtures ----------------------------------------------------------------
@@ -907,6 +1262,73 @@ def cmd_synthetic_playlist(args: argparse.Namespace) -> int:
     return 0
 
 
+#: How many duplicate pairs the writer set holds, and the lengths a pair's
+#: tracks may have: whole tracks, not mixes, so a writer test stays quick.
+WRITER_SET_SIZE = 6
+WRITER_SET_SECONDS = (60.0, 600.0)
+
+
+def cmd_writer_set(args: argparse.Namespace) -> int:
+    """Copy six duplicate pairs from the clone into the fixtures: the writer tests' twelve tracks.
+
+    Chosen from a `duplicates` report of the clone, the slow tier's by
+    default, so each pair is one the fingerprints confirmed: two-track groups
+    only, pairs of two formats first (a writer has to handle each format it
+    meets), then in a stable order spread across the library. Copied with the
+    clone's folders under `writer-set/`, and listed in `writer-set/pairs.json`.
+    The writer tests use them through `writer_fixtures.writer_copies`, never
+    directly.
+    """
+    inputs = load_inputs(require_fixtures=True)
+    target = inputs.fixtures / Path(WRITER_SET_PAIRS).parent
+    if target.exists() and not args.force:
+        raise HarnessError(f"{target} exists; --force replaces it, and the baseline with it")
+    report = Path(args.source) if args.source else (
+        RUN_ROOT / "slow" / "duplicates" / "duplicates" / "duplicates.csv")
+    if not report.is_file():
+        raise HarnessError(f"no duplicates report at {report}: run the slow tier, or pass --from")
+
+    groups: dict = {}
+    for row in read_rows(report):
+        groups.setdefault(row["group_id"], []).append(row)
+
+    def usable(row: dict) -> bool:
+        seconds = float(row["duration_seconds"] or 0)
+        path = Path(row["file_path"])
+        return (WRITER_SET_SECONDS[0] <= seconds <= WRITER_SET_SECONDS[1] and path.is_file()
+                and inputs.clone.resolve() in path.resolve().parents)
+
+    def relative(row: dict) -> str:
+        return Path(row["file_path"]).resolve().relative_to(inputs.clone.resolve()).as_posix()
+
+    pairs = [sorted(rows, key=relative) for rows in groups.values()
+             if len(rows) == 2 and all(usable(r) for r in rows)]
+
+    def order(pair: list) -> tuple:
+        formats = {Path(r["file_path"]).suffix.lower() for r in pair}
+        key = hashlib.sha256("\n".join(relative(r) for r in pair).encode("utf-8", "surrogatepass"))
+        return (len(formats) == 1, key.hexdigest())
+
+    chosen = sorted(pairs, key=order)[:WRITER_SET_SIZE]
+    if len(chosen) < WRITER_SET_SIZE:
+        raise HarnessError(f"only {len(chosen)} usable pair(s) in {report}")
+    if target.exists():
+        shutil.rmtree(target)
+    listing = []
+    for pair in chosen:
+        for row in pair:
+            destination = target / relative(row)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(row["file_path"], destination)
+        listing.append([relative(row) for row in pair])
+    (target / "pairs.json").write_text(json.dumps({"pairs": listing}, indent=2, ensure_ascii=False) + "\n",
+                                       encoding="utf-8")
+    formats = Counter(Path(rel).suffix.lower() for pair in listing for rel in pair)
+    print(f"wrote {target}: {len(listing)} pairs, "
+          + ", ".join(f"{n} {ext}" for ext, n in sorted(formats.items())))
+    return 0
+
+
 def default_master_db() -> Optional[Path]:
     """Where Rekordbox 6 and 7 keep the library on Windows and macOS. Linux has no Rekordbox."""
     if os.name == "nt" and os.environ.get("APPDATA"):
@@ -964,11 +1386,13 @@ def main(argv: Optional[list] = None) -> int:
     sub = parser.add_subparsers(dest="command")
 
     run = sub.add_parser("run", help="run a tier (the default command)")
-    run.add_argument("tier", nargs="?", default="quick", choices=TIERS)
+    run.add_argument("tier", nargs="?", default="quick", choices=(*TIERS, "browser"))
     run.add_argument("--update", action="store_true",
                      help="record this run as the baseline, after showing what changes")
     run.add_argument("--only", action="append", metavar="TEXT",
                      help="run only the checks whose name contains TEXT; repeatable")
+    run.add_argument("--port", type=int, default=8787,
+                     help="the browser tier's port for wrangler dev (default: %(default)s)")
 
     playlist = sub.add_parser("self-playlist", help="build the self-playlist fixture from the clone")
     playlist.add_argument("--force", action="store_true", help="replace an existing one")
@@ -982,10 +1406,16 @@ def main(argv: Optional[list] = None) -> int:
                         help="the master.db to copy (default: the local Rekordbox library's)")
     freeze.add_argument("--force", action="store_true", help="replace an existing copy")
 
+    writer = sub.add_parser("writer-set",
+                            help="copy six duplicate pairs from the clone into the writer fixtures")
+    writer.add_argument("--from", dest="source", metavar="CSV",
+                        help="the duplicates report to choose from (default: the slow tier's last run)")
+    writer.add_argument("--force", action="store_true", help="replace an existing set")
+
     argv = list(sys.argv[1:] if argv is None else argv)
     handlers = {"run": cmd_run, "self-playlist": cmd_self_playlist,
                 "synthetic-playlist": cmd_synthetic_playlist,
-                "freeze-master-db": cmd_freeze_master_db}
+                "freeze-master-db": cmd_freeze_master_db, "writer-set": cmd_writer_set}
     if not argv or argv[0] not in (*handlers, "-h", "--help"):
         argv.insert(0, "run")
     args = parser.parse_args(argv)

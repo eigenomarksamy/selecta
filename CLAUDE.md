@@ -50,9 +50,13 @@ python build_browser.py --no-install      # same, skipping npm ci
 npx wrangler dev                          # serves dist/ with _headers, http://127.0.0.1:8787
 
 python harness/regress.py                 # the regression harness's quick tier, ~3 min
-python harness/regress.py slow            # its slow tier, ~2 min so far
+python harness/regress.py slow            # its slow tier, ~13 min
+python harness/regress.py full            # its full tier, quality on the whole clone, ~38 min
+python harness/regress.py browser         # its browser tier, needs dist/ and npm ci --prefix harness/browser, ~10 min
 python harness/regress.py --only quality  # only the checks whose name holds "quality"
 python harness/regress.py quick --update  # record this run as the baseline
+python harness/regress.py writer-set      # build the writer fixtures' 12 tracks once, from the slow tier's duplicates
+python harness/test_writer_fixtures.py    # the writer fixtures' own test
 ```
 
 `pyproject.toml` is the only Python dependency manifest; there is no
@@ -69,7 +73,7 @@ under [design](#design), and the regression harness reruns those baselines
 (plan, H5):
 
 - **`harness/regress.py`** runs each command on the reference clone into
-  `out/harness/`, replaced on every run, and compares the exit code, the
+  `out/harness/<tier>/`, replaced on the tier's next run, and compares the exit code, the
   baseline's counts and the SHA-256 of every report with `harness/baseline.json`.
   The clone's root is replaced with `<clone>` in each report before it is
   hashed, so a moved clone keeps its baseline and no local path is tracked.
@@ -77,21 +81,51 @@ under [design](#design), and the regression harness reruns those baselines
   3 minutes: `catalog` (backslash path), `catalog --missing-metadata`, `analyze`,
   `rekordbox --export-csv` and `--duplicates-by-name` on the frozen `master.db`
   and on the clone's own `export.pdb`, `playlist-diff` on two playlists, and
-  `quality --limit 40`. **The slow tier** so far holds `rekordbox`'s fingerprint
-  duplicate report on the frozen `master.db`, about 2 minutes, which downloads
-  a temporary fpcalc when none is installed. The rest of the slow tier, the
-  full tier and the browser tier are still to come (plan, H5b, H5c).
+  `quality --limit 40`. **The slow tier**, about 13 minutes, each fingerprint
+  run downloading a temporary fpcalc when none is installed: `duplicates` on
+  the clone, `rekordbox`'s fingerprint duplicate report on the frozen
+  `master.db` and on the clone's own `export.pdb`, and `quality --limit 100`;
+  each fingerprint check also counts its groups by size and the tracks that
+  could not be fingerprinted. **The full tier**, about 38 minutes: `quality` on
+  every file of the clone, with the frozen `master.db`. **The browser tier**
+  runs `catalog` and `analyze` natively and through the browser build's real
+  form, in headless Edge or Chrome against `wrangler dev`
+  (`harness/browser/driver.mjs`, `puppeteer-core` pinned in its own
+  `package.json`), and fails when a report differs once the tab's
+  `/music/<folder>/…` and the clone's root are both written `<clone>/…`, or on
+  any console error. It records nothing, and refuses a `dist/` older than a
+  tracked source of the build. The scripted cancel V7 left is not in it.
 - **Its inputs stay out of git.** `harness/local.json`, git-ignored, is a JSON
   object whose `reference_clone` names the reference clone and whose `fixtures`
   names a folder for the fixtures; `SELECTA_REFERENCE_CLONE` and
   `SELECTA_HARNESS_FIXTURES` override it. The fixtures are a frozen copy of `master.db`
   (`freeze-master-db`, with Rekordbox closed), so the live library can change
   without moving a baseline, and the two playlists, each built once from the
-  clone (`self-playlist`, `synthetic-playlist`) and pinned by its hash.
+  clone (`self-playlist`, `synthetic-playlist`) and pinned by its hash. **The
+  frozen `master.db` names files in the live music folder, which is not
+  frozen**: the baseline records how many it names, how many are gone and a
+  hash of the gone ones, so a moved file is reported as a changed input. On
+  2026-12-16, 29 of its 3,795 were gone, and its fingerprint report fell from
+  16 groups to 1, which is why the clone's `export.pdb` has a fingerprint check
+  of its own.
 - **A deliberate change to a report is recorded with `--update`**, which shows
   what moves, refuses while a check fails on its own terms (an invalid audit, a
   synthetic row off its `expected`), and is committed with the change that
-  caused it. A run on inputs other than the baseline's says so first.
+  caused it. A run on inputs other than the baseline's says so first. It
+  records **every** check in the tier, a moved one included, and says so only
+  in its "recording" lines: record one check with `--only`, and read
+  `baseline.json`'s diff before committing it.
+- **The writer fixtures** (plan, H5d) are the frozen `master.db` and the writer
+  set, 12 tracks of the clone in six duplicate pairs (`writer-set`, chosen from
+  the slow tier's `duplicates` report, two-format pairs first), under
+  `writer-set/` in the fixtures folder and pinned by its hash. A writer's test
+  takes them only through `harness/writer_fixtures.py`'s `writer_copies()`:
+  fresh copies in a temporary folder, `require_copy(path)` to call before every
+  write, the originals read-only while it runs, and every original's hash, the
+  live library's `master.db` too while Rekordbox is closed, checked on the way
+  out. `harness/test_writer_fixtures.py` writes a tag to each copy and a row to
+  the copied `master.db`, and the same writes aimed at the originals fail
+  before the first one.
 - **The synthetic playlist is not redundant with the self-playlist.** The
   self-playlist spells both sides of each match alike, so a bug in the
   normalization `matching.py` runs on both cancels out there. The synthetic one
@@ -104,7 +138,20 @@ under [design](#design), and the regression harness reruns those baselines
   48 as built.
 - **Verified**: the quick tier passes on the current tree, twice with identical
   hashes, and fails when `CLIP_RATE_PCT` is moved from 0.1 to 0.2 (clipping 7 to
-  5 of the 40 files).
+  5 of the 40 files). The slow tier passes twice with identical
+  hashes, and fails when `_confirm_with_fingerprints` compares against
+  `threshold + 0.10` (`duplicates` 178 to 177 pairs, 158 to 157 groups; both
+  `rekordbox` checks hold, their pairs scoring above it). The full tier passes
+  twice with identical hashes, at the 484 flagged and every kind of `quality`'s
+  baseline. The browser tier passes, and fails when the
+  tab's listing order is reversed in `worker.ts` (the export's second row and the
+  sidecar's first). The writer test passes: the 12 copies and the copied
+  `master.db` take their writes, and the same writes aimed at the originals
+  stop at `require_copy`, and on the read-only flag without it.
+- **Both CLIs pass their own `--fingerprint-threshold` default, 0.85**, which
+  shadows `DetectionConfig.fingerprint_threshold`: changing the dataclass's
+  value changes no run. A deliberate failure has to move the comparison in
+  `_confirm_with_fingerprints`.
 
 The baselines the harness does not cover yet are still checked by hand:
 

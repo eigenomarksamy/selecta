@@ -6,13 +6,20 @@
       "bytes": 50255438651
     },
     "master_db": {
-      "sha256": "97340bc2955d5ad4bc50f1f05c78bf81d6408d1045d60afa2f661bfb1eb1583d"
+      "sha256": "97340bc2955d5ad4bc50f1f05c78bf81d6408d1045d60afa2f661bfb1eb1583d",
+      "files": 3795,
+      "files_absent": 29,
+      "absent_sha256": "f6258565b3633591b4054c8472efaa859dcc0d9c4e09570a41c9dd538f9ffea6"
     },
     "self_playlist": {
       "sha256": "a46a29796b223e1aece31030bd08b076fbb07bbdbf9ca017b351554afaab20eb"
     },
     "synthetic_playlist": {
       "sha256": "5cb3c31312b3ff642fa1451fb796a1b70903a89c60b6556526482ce61c4ed384"
+    },
+    "writer_set": {
+      "files": 12,
+      "sha256": "eaffc9780c9107fa5cb8cacacef468b9b4ba5681b66847c6e92d5e562d273b1e"
     }
   },
   "checks": {
@@ -192,17 +199,107 @@
       "exit": 0,
       "counts": {
         "loaded": 3795,
-        "groups": 16,
-        "confirmed_pairs": 16,
-        "candidate_pairs": 368
+        "groups": 1,
+        "confirmed_pairs": 1,
+        "candidate_pairs": 368,
+        "unfingerprintable": 20,
+        "group_sizes": {
+          "2": 1
+        }
       },
       "reports": {
         "win32": {
-          "duplicates.csv": "df9e7dc3e32b1ff29b7618df6ec414d870bb4e68f818aa4cde26ea15ecee13c3",
-          "duplicates.json": "7bc4ec32267e1fed7f3d91ded142404bc0aa47c6a437a6bda3bfb5fcb03a0a97"
+          "duplicates.csv": "815c5ee0a28c39fe6f76023ef01617b8c2a568283471c69d78f91d82f57974e8",
+          "duplicates.json": "2283e64b73a486b1cb4d085f6ff59e5b9128c693c4d8bc441799c04186cce373"
         }
       },
-      "taken": "2026-11-30"
+      "taken": "2026-12-16"
+    },
+    "duplicates": {
+      "tier": "slow",
+      "exit": 0,
+      "counts": {
+        "groups": 158,
+        "confirmed_pairs": 178,
+        "candidate_pairs": 64157,
+        "read": 3664,
+        "unfingerprintable": 9,
+        "group_sizes": {
+          "2": 148,
+          "3": 10
+        }
+      },
+      "reports": {
+        "win32": {
+          "duplicates.csv": "c2451e27f1485a86f3467ad14a2533237e900134ccdc3ee3b045f07a4e7d7f7c",
+          "duplicates.json": "f3675c0653c8688e871337a818e38756cfb9dc9a7945bbb87d66d47c8b11c18c"
+        }
+      },
+      "taken": "2026-12-16"
+    },
+    "quality --limit 100": {
+      "tier": "slow",
+      "exit": 0,
+      "counts": {
+        "measured": 100,
+        "flagged": 16,
+        "flag clipping": 12,
+        "flag transcode?": 5,
+        "rekordbox_matched": 86,
+        "rekordbox by name+size": 86
+      },
+      "reports": {
+        "win32": {
+          "report": "3580aaeb3341bb3eb7e043a67120aa80579ce818292bcab783ff2c1200ea346a"
+        }
+      },
+      "taken": "2026-12-16"
+    },
+    "quality": {
+      "tier": "full",
+      "exit": 0,
+      "counts": {
+        "measured": 3664,
+        "flagged": 484,
+        "flag clipping": 227,
+        "flag header length": 1,
+        "flag mono in stereo": 23,
+        "flag rekordbox bitrate": 66,
+        "flag transcode?": 196,
+        "flag undecodable": 1,
+        "rekordbox_matched": 3068,
+        "rekordbox by name": 5,
+        "rekordbox by name+size": 3063
+      },
+      "reports": {
+        "win32": {
+          "report": "745437b53dd6e59adf05d6d707308e30ed1a95eb4384c7d47f7533ae7767d955"
+        }
+      },
+      "taken": "2026-12-16"
+    },
+    "rekordbox fingerprint duplicates on the USB": {
+      "tier": "slow",
+      "exit": 0,
+      "counts": {
+        "loaded": 3664,
+        "usb_with_analysis": 3586,
+        "usb_id3_only": 78,
+        "groups": 131,
+        "confirmed_pairs": 131,
+        "candidate_pairs": 446,
+        "unfingerprintable": 0,
+        "group_sizes": {
+          "2": 131
+        }
+      },
+      "reports": {
+        "win32": {
+          "duplicates.csv": "e2a928f2104dce5d62970249d02b68ce4b9ffcab72a56fc9153dcbe513e17434",
+          "duplicates.json": "4bd3abd524c7aa1bfabfc0373a7c4f90e2b712bf21ed734b3fe768ca454b810e"
+        }
+      },
+      "taken": "2026-12-16"
     }
   }
 }

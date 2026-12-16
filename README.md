@@ -1124,6 +1124,9 @@ docs/guide/           the user guide: how-tos by what you want to do
 harness/              the regression harness: reruns the measured baselines
   regress.py          runs each command on a reference USB and compares with the baseline
   baseline.json       the counts and report hashes it compares against
+  browser/            the browser tier's driver: the browser build in headless Edge or Chrome
+  writer_fixtures.py  fresh copies of master.db and 12 tracks for a writer's tests
+  test_writer_fixtures.py  their own test: copies take writes, originals refuse them
 ```
 
 Examples assume Windows, PowerShell and drive letters; the commands run on

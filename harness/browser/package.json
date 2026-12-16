@@ -1,0 +1,9 @@
+{
+  "name": "selecta-harness-browser",
+  "private": true,
+  "description": "The regression harness's browser tier: drives the browser build in headless Edge or Chrome. Not part of any build.",
+  "type": "module",
+  "devDependencies": {
+    "puppeteer-core": "26.2.0"
+  }
+}

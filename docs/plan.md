@@ -80,7 +80,8 @@ it. A new ticket gets its issue when it is added.
 Checked 2026-11-18. All seven commands run natively, in `selecta web`, and in
 the browser build, and so does the eighth, `library`, since
 [SET4](#set4) (2026-11-30). Version 0.2.0, no unit tests and no CI; the regression
-harness's quick tier exists since 2026-11-29 ([H5](#h5)). This is what is
+harness's quick tier exists since 2026-11-29 ([H5](#h5)), and its slow, full
+and browser tiers and the writer fixtures since 2026-12-16. This is what is
 still open in each command:
 
 | Command | Status | What is still open | Tickets |
@@ -662,9 +663,9 @@ git-ignored settings file, and the clone and the fixtures stay out of git.
 | Tier | Runs | Fails when | Native time (measured) |
 | --- | --- | --- | --- |
 | Quick | `catalog` with a backslash path, `catalog --missing-metadata`, `analyze`, `rekordbox --export-csv` on the frozen `master.db`, `playlist-diff` against the self-playlist and the synthetic playlist, `quality --limit 40` | A hash changes. The audit is not `is_valid: True`. A synthetic row comes out other than its `expected`. A count moves off its baseline: 36 tracks missing metadata, 3,655 beat grids, 3,646 tracks with phrases, 76,118 phrases, 0 unknown labels, 3,795 exported tracks, the playlists' outcomes, and the sample's 10 flagged | 2–2.5 min in all: `catalog` 9–10 s, `--missing-metadata` 5 s, `analyze` 54–62 s, `rekordbox` 2 s, each `playlist-diff` 6–12 s, `quality` 28–34 s, on 3,664–3,665 tracks (the sample on 40) |
-| Slow | `duplicates`, `quality --limit 100` | The count moves off 158 groups, 178 confirmed pairs or 64,157 candidate pairs. The 100-track `quality` CSV is not identical | 9m12s on 3,664 tracks; about 2m15s on 100 tracks at 8 jobs |
-| Full | `quality` on the whole clone | The count moves off 484 flagged tracks or off the per-kind counts | 52m20s warm on 3,664 tracks |
-| Browser | The `puppeteer-core` driver, committed, against `wrangler dev` | A report differs from native once paths are mapped | `catalog` 21 s, `analyze` 85–88 s, on the reference USB |
+| Slow | `duplicates`, `quality --limit 100`, and `rekordbox`'s fingerprint duplicates on the frozen `master.db` and on the clone's own `export.pdb` | The count moves off 158 groups, 178 confirmed pairs or 64,157 candidate pairs, or off 148 pairs, 10 triples and 9 unfingerprintable. `rekordbox`'s groups move off 131 on the clone, or off the frozen `master.db`'s. A report is not identical | About 13 min: `duplicates` 8m50s on 3,664 tracks, `rekordbox` 1m29s on the frozen `master.db` and 1m55s on the clone, `quality` 58 s on 100 tracks at 8 jobs |
+| Full | `quality` on the whole clone | The count moves off 484 flagged tracks or off the per-kind counts, or the report is not identical | 37m48s on 3,664 tracks |
+| Browser | The `puppeteer-core` driver, committed, against `wrangler dev`: `catalog` and `analyze` natively and through the page's form | A report differs from native once paths are mapped. The page logs a console error | Measured beside the slow and full tiers' runs, so slow: `catalog` 90 s and `analyze` 311 s in the tab (native 44 s and 230 s beside it), each after a 13–15 s boot and a 55–61 s pick. Alone, earlier: `catalog` 21 s, `analyze` 85–88 s |
 
 **Writer fixtures.** The harness also keeps a scratch copy of `master.db` and
 the 12-track set, six duplicate pairs, already used for the browser checks.
@@ -692,7 +693,7 @@ in a test is a bug.
   ([log](#log)).
 
 <a id="h5b"></a>
-#### H5b · The slow and full tiers · m
+#### H5b · The slow and full tiers · m · *done*
 
 - **Change:** the slow and full tiers above, as checks in `harness/regress.py`,
   with their counts read from the reports and recorded in `baseline.json`. The
@@ -702,9 +703,25 @@ in a test is a bug.
   baselines in the table above, and the slow tier fails after
   `core/duplicates.py`'s fingerprint threshold is changed on purpose.
 - **Needs:** nothing: H5a is done.
+- **Result:** the slow tier holds `duplicates`, `quality --limit 100` and
+  `rekordbox`'s fingerprint report twice, on the frozen `master.db` and, new,
+  on the clone's own `export.pdb`; the full tier holds `quality` on the whole
+  clone. Both pass twice with identical hashes. `duplicates`: 158 groups, 178 of
+  64,157 pairs, 148 pairs and 10 triples, 9 unfingerprintable, 8m50s, the
+  baseline above. `quality`: 484 flagged and every kind as its baseline, in
+  37m48s, and the 100-track sample 16 flagged, 86 matched by name and size, in
+  58 s. Comparing against `threshold + 0.10` in `_confirm_with_fingerprints`
+  fails the slow tier, with `duplicates` at 177 pairs and 157 groups; the
+  dataclass's threshold cannot show it, as both CLIs pass their own 0.85. The
+  frozen `master.db`'s fingerprint report fell from 16 groups to 1, because 29
+  of the 3,795 files it names are gone from the music folder, not because
+  selecta changed. So the baseline now records how many it names, how many are
+  gone and a hash of the gone paths, and the clone's `export.pdb`, whose files
+  never move, has the second check: 131 groups of 446 candidate pairs, V5's
+  baseline. Both recorded at the developer's decision ([log](#log)).
 
 <a id="h5c"></a>
-#### H5c · The browser tier · m
+#### H5c · The browser tier · m · *done*
 
 - **Change:** the `puppeteer-core` driver, committed this time, run by the
   harness against `wrangler dev` on the reference clone. Its reports are
@@ -714,9 +731,19 @@ in a test is a bug.
 - **Done when:** `catalog` and `analyze` in the browser tier match native once
   paths are mapped, and the tier fails when a report is changed on purpose.
 - **Needs:** nothing: H5a is done. **After:** H5b.
+- **Result:** `regress.py browser` serves `dist/` with `wrangler dev` and
+  drives `harness/browser/driver.mjs`, `puppeteer-core` 26.2.0 in headless Edge,
+  through the real form: *use the other picker* on the clone, the run, the job
+  page's exit code, and each report's *Open raw* blob, read from a second tab
+  with the CSP bypassed (the tab under test keeps it). `catalog` and `analyze`
+  match native in every report once `/music/<folder>/…` and the clone's root
+  are both written `<clone>/…`, with no console error, in Edge 159. Reversing
+  the tab's listing order in `worker.ts` fails it at the export's second row.
+  It refuses a `dist/` older than a tracked source of the build. The scripted
+  cancel V7 left is not in it ([log](#log)).
 
 <a id="h5d"></a>
-#### H5d · The writer fixtures · s
+#### H5d · The writer fixtures · s · *done*
 
 - **Change:** the writer fixtures above in the harness's fixtures folder: the
   frozen `master.db` H5a already keeps, and the 12-track set of six duplicate
@@ -726,6 +753,17 @@ in a test is a bug.
   12 tracks passes, and the same test pointed at an original fails before it
   writes.
 - **Needs:** nothing: H5a is done.
+- **Result:** the writer set is six pairs from the slow tier's
+  `duplicates` report, two-format pairs first: one FLAC and MP3 pair and five
+  same-audio MP3 pairs under different names, copied into the fixtures and
+  pinned by its hash (`regress.py writer-set`). `harness/writer_fixtures.py`'s
+  `writer_copies()` hands a test fresh copies with `require_copy`, keeps the
+  originals read-only while it runs, and checks every original's hash, the live
+  `master.db` too while Rekordbox is closed. `harness/test_writer_fixtures.py`
+  writes a tag to each of the 12 copies through mutagen and a row to the copied
+  `master.db` through sqlcipher3, and passes; the same writes aimed at the
+  originals stop at `require_copy` before the first, and on the read-only flag
+  without it, with no original's hash moved ([log](#log)).
 
 ## Phase 3 — A place for state that persists
 
@@ -2966,8 +3004,8 @@ What the tickets above work within, and what none of them changes on its own:
   browser build with `build_browser.py`, and the audio tools with
   `wasm/build.sh`.
 - **Tests:** no unit tests. Changes are verified by measured runs on the
-  reference clone (CLAUDE.md), and by [H5](#h5)'s harness, whose quick tier
-  exists ([H5a](#h5a)).
+  reference clone (CLAUDE.md), and by [H5](#h5)'s harness: its quick, slow,
+  full and browser tiers, and the writer fixtures the writers' tests run on.
 - **CI:** none (see *Linux* below). **Branching:** work lands on `main`.
   **Releases:** none. The version is in `pyproject.toml`.
 - **Deployment:** Cloudflare's build of this repository deploys
@@ -3008,6 +3046,28 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-12-16 · H5d** · Done: the writer fixtures, the frozen `master.db`
+  and 12 tracks of the clone in six duplicate pairs, handed to a writer's test
+  as fresh copies by `harness/writer_fixtures.py`, with the originals checked
+  before every write, read-only while it runs and hashed after. Its test
+  writes to every copy and passes, and the same writes on the originals fail
+  before the first. L12 and X11 can start, the writers' first tickets that
+  need nothing else. Its issue,
+  [#61](https://github.com/eigenomarksamy/selecta/issues/61), closes.
+- **2026-12-16 · H5c** · Done: the browser tier, the committed
+  `puppeteer-core` driver run by the harness against `wrangler dev`, with
+  `catalog` and `analyze` matching native once paths are mapped and failing
+  when the tab's listing order is reversed. Its times were taken beside the
+  slow and full tiers' runs, at the developer's choice, so they read slow. Its
+  issue, [#60](https://github.com/eigenomarksamy/selecta/issues/60), closes.
+- **2026-12-16 · H5b** · Done: the slow tier, about 13 minutes, and the full
+  tier, 37m48s, each passing twice with identical hashes, and the slow tier
+  failing on a raised fingerprint bar. The frozen `master.db`'s fingerprint
+  report fell from 16 groups to 1, as 29 files it names left the music folder.
+  The developer decided to record that and to add the same report on the
+  clone's `export.pdb`, 131 groups, whose inputs never move. The first attempt,
+  on 2026-12-05, was discarded unfinished. Its issue,
+  [#10](https://github.com/eigenomarksamy/selecta/issues/10), closes.
 - **2026-12-13 · SET7** · Done: building a set by slots, the default with a
   target length, 30 from 2:00 at 4:00, each with a purpose and candidates,
   one chosen by mouse or keyboard alone, the filled, incomplete and empty
