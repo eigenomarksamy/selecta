@@ -33,6 +33,7 @@ does.
 | DOC | Outside the phases: the product's documents, vision, architecture, design, testing strategy, and verification and validation, and the user guide |
 | SCM | Outside the phases: source control and delivery, CI, branching, protection, releases and versioning |
 | QA | Outside the phases: quality, the tests and the CI that runs them on every pull request |
+| MI | Outside the phases: music intelligence, grouping and finding tracks by how they sound and feel, research first |
 | D | Decisions. These are not tickets |
 
 **Ids.** Tickets keep the ids they were first planned under, so V starts at V1
@@ -63,7 +64,7 @@ work found.
 **Priority.** The dependency diagram puts the phases in three columns, which
 map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
 3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, W25, W30, W31, W34, C4, DOC2,
-DOC11, SCM2, SCM11, MIG2 and QA3 are P2, W26, the page's redesign, is P1, and C5 and W33, which reviews Phase 5's report, are P3. F13 is P2 too, though in Phase 1: it names what a run already counts. V12 is P2, though in Phase 0. SET1–SET6 and SET12, setcraft's first version,
+DOC11, SCM2, SCM11, MIG2 and QA3 are P2, W26, the page's redesign, is P1, C5 and W33, which reviews Phase 5's report, are P3, and so is MI1, the music-intelligence lane's assessment. F13 is P2 too, though in Phase 1: it names what a run already counts. V12 is P2, though in Phase 0. SET1–SET6 and SET12, setcraft's first version,
 are P2, and so are SET17 and SET18, the developer's comments on it, SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`, and SET19, BPM and key from the audio, which the developer raised. The rest of the SET lane is P3. A priority set in the Project
 overrides this.
 
@@ -2839,6 +2840,138 @@ the check of real runs ([H5](#h5)).
   "There is no unit test suite, linter config or CI" line is replaced with the
   test command and what CI runs, and `project.yaml`'s `delivery.ci` says so.
 
+### The MI lane: music intelligence
+
+The developer's idea (2026-12-16): group the tracks of a library by how they
+sound and feel, by the vibe a DJ would play them for, beyond BPM, key, genre,
+artist, label, year and tags. "the goal / idea in a very elaborate and abstract
+wording is to be able to group tracks in a library based on how they feel
+like, i.e., what vibe to dj them for." The questions it should one day answer
+are of this kind: which tracks feel like this one; which share its groove at
+a different energy; which belong together across genres; which identities
+the collection holds without anyone having named them; which playlist a new
+track fits; which tracks bridge two styles.
+
+The lane is research first. Audio analysis, embeddings, similarity search,
+clustering and language models are the means it explores, and nothing is
+built until [MI1](#mi1) has placed the lane in what selecta already has and
+its tickets are planned. It needs none of the phases to start. What it keeps:
+
+- **Sound over labels.** A track's sonic identity comes before its genre.
+  Similarity has many dimensions, not one score, a track may belong to several
+  groups at once, and no group is final.
+- **Measured, inferred and meant are kept apart.** What is measured in the
+  audio, what a model infers, what a language model interprets, what a source
+  supplies and what the user says each keep their provenance, and nothing
+  inferred is shown as fact.
+- **Similar is not mixable.** Sounding alike is a different question from
+  mixing by key and BPM, which [SET9](#set9), [SET14](#set14) and
+  [SET20](#set20) answer, and two tracks that sound alike do not make a set.
+- **The user's library, the user's sense.** The lane learns from how the
+  user already organises the library, such as their playlists and tags, and
+  every grouping or suggestion says why it was made.
+- **Local, and read-only.** Analysis runs on the user's machine, needs no
+  hosted AI service, never changes an audio file, a tag or another program's
+  library unless the user asks, and is incremental: a track already analysed
+  is not decoded again until its analysis is out of date.
+- **Complexity is earned.** A heavier model or a new dependency comes in only
+  when it measurably beats a simpler one on the developer's library. New
+  dependencies stay extras, behind the handler (rule 2), and the licence of
+  every library and of every model's weights is checked against selecta's and
+  against the browser build that serves it.
+
+**Not in the lane:** replacing library management or Rekordbox's BPM and key
+analysis, a universal genre taxonomy of selecta's own, generating music,
+changing audio files on its own, required cloud processing or paid AI
+services, publishing music, training a foundation model, or restructuring the
+code without a measured need.
+
+<a id="mi1"></a>
+### MI1 · Assess music intelligence and plan its lane · l
+
+The lane's first step, the idea's "discovery and integration": what selecta
+already has, what the lane would add, and in what order, written into this
+plan before any of it is built.
+
+- **Change:** an assessment, written into this section and the lane's
+  introduction:
+  - **What exists and is planned:** each capability area below, mapped to the
+    code and the tickets that already cover it, in part or in full, and what is
+    extended rather than added. Among them: `analyze`'s beat grid and phrase
+    structure, [SET19](#set19)'s BPM and key from the audio, the fingerprints of
+    `duplicates` and [G17](#g17), the genres, styles and tags of [G11](#g11),
+    Spotify's audio features as [G0](#g0) finds them, `playlist-diff`'s
+    matcher, setcraft's matching by key and BPM and its "analysis of a set's
+    musical progression beyond key and BPM", the page's report views, and the
+    state root ([S5](#s5)) as the place an incremental analysis keeps its
+    results.
+  - **The capability areas,** as the idea lists them: the analysis of a
+    track's dimensions (tempo, rhythm, groove, percussion, bass, harmony,
+    energy, timbre, texture, vocals, structure, atmosphere and production),
+    saying which can be measured from the audio, which only a model's
+    representation captures and which only the user can say; representations
+    of a whole track and of its segments, for long tracks whose intro,
+    breakdown and outro differ from their core; similarity by dimension, from
+    one or several reference tracks and away from negative ones, with its
+    reasons; groups found in the collection, overlapping, with representative
+    tracks, outliers, and the user able to rename, merge, split or reject them;
+    search in words; a profile per track with each value's provenance and
+    confidence; learning the user's sense of a word such as *hypnotic* from
+    their playlists, tags and feedback; suggestions for tags and playlists,
+    applied only when the user asks; a map of the library; sets that hold an
+    atmosphere or move from one identity to another, with setcraft; and
+    keeping all of it current as the library changes.
+  - **The candidates:** the toolkits and models the idea names
+    (Discogs-EffNet, MuQ and MuQ-MuLan, CLAP, MERT, Essentia, librosa,
+    musicnn) and any newer alternative, compared by the licence of the code
+    and of the weights and their training data, by whether they run natively,
+    in a tab or neither, by their size, their hardware needs and their upkeep;
+    and the storage and retrieval candidates (SQLite, numpy, FAISS, ONNX
+    Runtime, PyTorch) against what `core` and the state root already give.
+  - **How a result is judged:** the evaluation the research tickets use. A
+    reference set of 100 to 300 of the developer's tracks, holding tracks that
+    feel alike, tracks of one genre that feel different and of different genres
+    that feel alike, tracks with the same BPM and key and different identities,
+    long arrangements and ambiguous tracks; the dimensions judged, such as
+    sonic, groove and atmosphere relevance, independence from genre, the
+    groups' coherence and clarity, robustness, speed and use in a real DJ
+    workflow; the measures, such as precision@k, nDCG, pairwise agreement with
+    the developer's judgements and the groups' stability, beside listening; and
+    the baselines every approach must beat: metadata, BPM and key, genres and
+    tags, and plain audio features.
+  - **The lane's plan:** a research backlog, from the idea's families
+    (embedding models, the dimensions, segments, similarity and retrieval,
+    clustering, search in words, personalisation, the place of language
+    models, processing and where it runs, licences, the evaluation and its
+    reference set, and compatibility in a set), and the feature tickets they
+    lead to, in the idea's order: an experimental foundation, then reusable
+    representations and similarity, then discovery, then personalisation, then
+    the other features using it. Each proposed with its size and its needs on
+    these tickets and the existing ones, and the questions below written as
+    decisions in the shape of [G13](#g13)'s, on the tickets they block.
+- **The questions it starts from:** whether music intelligence is a product
+  area of its own or a capability other features use; which characteristics
+  are represented explicitly; one model or several; whole tracks or
+  representative segments; how measurements and the user's interpretation
+  meet; how generic and how personal the understanding is; whether groups are
+  kept or computed as views; how a track in several groups is shown; how
+  confidence and reasons are shown; what stays local; whether a language model
+  is needed at all; how the user controls the processing and its cost; how
+  analyses are invalidated when a model changes; how it meets setcraft's sets
+  and the playlists; which licences rule a candidate out; and what a first
+  useful version is.
+- **Not in it:** any code, any new dependency, any model in the tree, and
+  building the reference set, which is the first research ticket's. Its
+  research and feature tickets are opened only once the developer approves
+  them.
+- **Done when:** this section holds the mapping of every capability area
+  above to the code and tickets it extends, the candidates' table with each
+  one's licences and where it runs, the evaluation with its reference set's
+  make-up, measures and baselines, and the decisions; the tickets the
+  developer approved have their sections and issues, with their needs; and the
+  [log](#log) records what the assessment found.
+- **Needs:** nothing.
+
 ## Ecosystem standards
 
 The ecosystem's contract, in `meta-eigenomar`, is adding two standards that
@@ -2958,7 +3091,7 @@ The two tracks are independent, so they can be worked in parallel. The one
 arrow between them is a need of one ticket: G13, the tag writer, needs H5d's
 writer fixtures. No phase has a date yet. The gates in the decisions
 table below sit inside the phases, not between the boxes. W15–W18, W24–W26, W30, W31, W33, W34, C4, C5, the
-SET lane, DOC2, DOC11, SCM2, SCM11, MIG2 and QA3 are outside both tracks. An arrow is a hard need only for the tickets of its phase
+SET lane, DOC2, DOC11, SCM2, SCM11, MIG2, QA3 and the MI lane are outside both tracks. An arrow is a hard need only for the tickets of its phase
 that use what it carries ([How this plan works](#how-this-plan-works)).
 
 ## Open decisions
@@ -3046,6 +3179,13 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-12-17 · MI1** · Added: the MI lane, music intelligence, and its
+  first ticket, the assessment that places it in what selecta has before
+  anything is built, from the developer's idea of 2026-12-16 to group the
+  library's tracks "based on how they feel like, i.e., what vibe to dj them
+  for". Its capability areas, candidates, evaluation and open questions
+  are the idea's. P3, ready. Its issue,
+  [#85](https://github.com/eigenomarksamy/selecta/issues/85).
 - **2026-12-16 · H5d** · Done: the writer fixtures, the frozen `master.db`
   and 12 tracks of the clone in six duplicate pairs, handed to a writer's test
   as fresh copies by `harness/writer_fixtures.py`, with the originals checked
