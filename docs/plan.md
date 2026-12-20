@@ -61,12 +61,12 @@ planned decides it. A change to one is made to the other in the same session.
 heading ends in *done*, it gets a *Result*, and the [log](#log) records what the
 work found.
 
-**Priority.** The dependency diagram puts the phases in three columns, which
-map onto the Project's priorities: Phases 0 and 1 (*now*) are P1, Phases 2 and
-3 (*foundations*) are P2, and Phases 4–7 (*features*) are P3. W15–W18, W24, W25, W30, W31, W34, C4, DOC2,
-DOC11, SCM2, SCM11, MIG2 and QA3 are P2, W26, the page's redesign, is P1, C5 and W33, which reviews Phase 5's report, are P3, and so is MI1, the music-intelligence lane's assessment. F13 is P2 too, though in Phase 1: it names what a run already counts. V12 is P2, though in Phase 0. SET1–SET6 and SET12, setcraft's first version,
-are P2, and so are SET17 and SET18, the developer's comments on it, SET13, raised on 2026-11-30 to import Rekordbox's playlist `.txt`, and SET19, BPM and key from the audio, which the developer raised. The rest of the SET lane is P3. A priority set in the Project
-overrides this.
+**Priority** lives only on a ticket's issue, in the ecosystem's GitHub Project,
+and this plan lists none, so the two cannot disagree. **P0** is urgent, **P1**
+comes next, **P2** is planned and picked up after the P1 tickets, and **P3** is
+worthwhile with no commitment. A new ticket is P3 unless the developer gives it
+another. The dependency diagram's columns, *now*, *foundations* and *features*,
+are the order the phases build on each other, not their priorities.
 
 **Adding work.** A new ticket takes the next number in its lane. A split ticket
 keeps its number and adds a letter (F6a, F6b). A new lane takes a prefix no
@@ -3179,6 +3179,11 @@ signals, are unchecked on Linux. CI could only install and build here, because
 
 ## Log
 
+- **2026-12-20 · plan** · The priority paragraph no longer maps the phases
+  onto priorities or lists tickets. The developer reset the priorities in the
+  Project, which left DOC2, SCM11, SET19, V12, W16 and W24 listed here as P2
+  when they are P3, and no open ticket of Phases 0 and 1 is P1, as the mapping
+  said. A ticket's priority is now read from its issue alone.
 - **2026-12-17 · MI1** · Added: the MI lane, music intelligence, and its
   first ticket, the assessment that places it in what selecta has before
   anything is built, from the developer's idea of 2026-12-16 to group the
